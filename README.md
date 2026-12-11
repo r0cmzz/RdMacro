@@ -1,15 +1,131 @@
 # Rogue Demon Macros
 
-A simple desktop tool for Rogue Demon.
+One window that runs your four Roblox macros, with a real on/off switch for each.
 
-### Features
-- M1 Macros
-- Breathing Macros
-- Auto Clicker
-- Fast Flags & FPS Optimization
+**Start it:** double-click `RogueDemonMacros.exe` in this folder.
 
-### Status
-Currently in development.
+| Category  | Version | What runs | Runs with |
+|-----------|---------|-----------|-----------|
+| M1        | V1 · Original Macro V1 | `macros\m1-v1\Macro m1.ahk` | AutoHotkey v1.1 |
+| M1        | AutoClicker (runs hidden in the background) | `macros\m1-v2\SpeedAutoClicker.exe` | itself (Speed AutoClicker 1.6.2) |
+| Breathing | V1 [Manual] | `macros\breathing-v1\brthnX2.ahk` | AutoHotkey v2 |
+| Breathing | V2 [Automatic] | `macros\breathing-v2\auto-breathing.ahk` (from D:\) | AutoHotkey v2 |
 
-### Credits
-rnymic
+## How it works
+
+- Every macro runs as **its own process** with the program it was written for. Your v1 and v2
+  scripts can't share one AutoHotkey, and the clicker is a separate Windows app, so nothing is merged
+  into one file.
+- **One version per category.** Both M1 versions click the mouse and both Breathing versions press G,
+  so turning one on turns the other one off first. M1 and Breathing can run at the same time.
+- **Switches show the real state.** A switch only shows ON while its process is actually running.
+  If a macro quits on its own (its own quit key, a script error), the switch goes off and the card says why.
+- **Stopping is polite.** AutoHotkey scripts get their own "Exit" command, so their exit code runs
+  (Local D lets go of G). The clicker gets the same close as its X button, so it saves its settings.
+  A macro is only force-ended if it doesn't close within 3 seconds. After a Breathing macro stops,
+  the app also lets go of G (and W/Q/Space for Local D) in case one was left held.
+- **Closing the window stops every macro.** The macros are also tied to the app through a Windows
+  job object, so even if the app crashes or is killed, no macro keeps running in the background.
+- **No duplicates.** A version that is already running is never started twice, and only one copy of
+  the app can be open. If a copy of one of these macros is already running **outside** the app
+  (for example you double-clicked `brthnX2.ahk`, or `BreathingHelper.exe` is open), the app finds it
+  and asks before closing it. It never closes it without asking.
+- **Errors are shown on the card**: AutoHotkey missing, a macro file missing, or a script error
+  (with the file and line number).
+- Minimizing keeps your macros running.
+
+## What was changed in your macros
+
+Your originals were **copied** into `macros\`; your Desktop files and `D:\auto-breathing.ahk` were not
+touched. Every change in the copies is marked `[Rogue Demon Macros]`.
+
+**Same keys everywhere (not the AutoClicker): F4 = pause / resume, F6 = quit.** The keys pass through
+(`~`), so one press pauses or quits every running macro together. Quitting with F6 turns its switch off.
+
+- `Macro m1.ahk` (Original Macro V1)
+  - starts armed when the app turns it on (same as pressing F4 once);
+  - **long press**: a press longer than 0.25 s (`holdMs` at the top of the script) stops the macro
+    completely (no clicks, the game sees the button up) until you lift your finger; the next press
+    clicks fast again.
+    Short presses work as before (120 clicks/s while pressed). Note: the first 0.25 s of a long
+    press is still rapid clicks, because that's how it tells a long press apart.
+- `brthnX2.ahk` (V1 [Manual]): added F4 (suspend / resume) and F6 (quit). Ctrl+G and Ctrl+Shift+G
+  still work too.
+- `auto-breathing.ahk` (V2 [Automatic]): on/off moved from F6 to **F4**, F6 now quits (it still lets
+  go of G on exit), and it starts switched on when the app turns it on.
+- `SpeedAutoClicker.exe` (AutoClicker): unchanged. The app hides its window as soon as it opens, so it
+  runs in the background; the window button on its card shows / hides it (for its settings).
+  Turning it off happens in the background (about 0.1 s) and closes it normally, so its settings are saved.
+
+## Things worth knowing
+
+- **AutoClicker keys and rate** come from its own settings (`%LOCALAPPDATA%\fabi.me\ac.config`), shown on
+  the card (right now: hold Mouse 5). The app only reads that file.
+- **brthnX2.ahk, found in the original (not changed):** in `^g::`, `suspended := true` sets a local
+  variable, so after Ctrl+G and then opening/closing chat it un-suspends itself. The new F4 key does
+  track this correctly.
+- `D:\Breathing Helper\` is a separate, newer GUI version of V2 and was not used.
+## Settings
+
+`RogueDemonMacros.ini` (made on first start). Leave a path blank to find it automatically:
+
+```ini
+[Paths]
+AutoHotkeyV1=      ; e.g. C:\Program Files\AutoHotkey\AutoHotkeyU64.exe
+AutoHotkeyV2=      ; e.g. C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe
+MacrosFolder=macros
+```
+
+## Code layout (`src\`)
+
+| Folder | What's in it |
+|---|---|
+| `Config\` | `AppConfig`: ini settings and finding AutoHotkey v1/v2 |
+| `Macros\` | `MacroCatalog`: the four versions (files, runtime, keys); `SpeedClickerSettings`: reads the clicker's config |
+| `Processes\` | `MacroRunner`: start/stop/watch one macro; `MacroManager`: one-per-category, outside copies, stop all; `ChildProcessJob`: kill-on-close job |
+| `UI\` | window, sidebar, cards, switches, toasts, page transition, dialogs (all custom-drawn) |
+| `Core\` | Win32 calls |
+
+**Rebuild:** `powershell -ExecutionPolicy Bypass -File build.ps1` (uses the C# compiler built into
+Windows, nothing to install).
+
+## Tests (`tests\`)
+
+`powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1` runs the macro and process tests. It
+starts each macro, reads AutoHotkey's own variable and hotkey lists to confirm the macro is armed and
+its hotkeys are live, and sends real keys and clicks to a fake black "Roblox" window that records what
+it receives. **It briefly takes over your keyboard and mouse**, so don't run it while you're playing.
+Set `RDM_NO_INPUT=1` to skip the key and mouse part. Add `-Ui` to drive the real window and save
+screenshots to `tests\screenshots\`.
+
+## Performance: Fast Flags (VeloStrap)
+
+**Where your flags come from:** VeloStrap (a Bloxstrap fork) keeps them in
+`D:\Modifications\ClientSettings\ClientAppSettings.json` (your install on D:, which opens roblox:// links). An older copy in
+`%LOCALAPPDATA%\Velostrap` has the identical file. The app **reads** these and never writes to VeloStrap.
+Flag files in `Desktop\Macros\FastFlags` (.txt / .json) are imported too.
+
+**What Roblox actually reads:** since 29 Sep 2025 Roblox only accepts an
+[allowlist of 18 flags](https://devforum.roblox.com/t/allowlist-for-local-client-configuration-via-fast-flags/3966569)
+from `ClientAppSettings.json`. Every other flag is ignored, whoever writes it. Of your 98 VeloStrap flags, 11 are on
+the list. The app shows all 98, explains each ignored/invalid one, and only writes the 11 (each can be switched off or
+edited). If Roblox changes the list, put the new names in `performance\allowlist.txt` (one per line).
+
+**The switch:**
+- **ON:** backs up, writes the enabled supported flags into `ClientSettings\ClientAppSettings.json` of every Roblox player
+  version in `%LOCALAPPDATA%\Roblox\Versions`, keeps any other keys in those files, reads them back to check, and only then
+  shows ACTIVE. What it changed is recorded in `performance\applied.json`.
+- **OFF:** if nothing touched the files since, they go back byte for byte (files/folders the app created are removed).
+  If something else changed one of the app's values since, that value is left alone and reported as a conflict.
+- The state is always read from the files: after a restart the app shows the real state. **NEEDS RE-APPLY** means Roblox
+  updated (new version folder). **CHANGED OUTSIDE** means another program edited the file.
+- **Roblox reads flags only when it starts.** Turning flags on or off does nothing to a Roblox that is already open:
+  close Roblox completely (the whole app, not just the game) and start it again.
+- If you launch Roblox **through VeloStrap**, VeloStrap installs its own Roblox copy and writes its own flag file into it on every
+  launch. The app reports that copy but doesn't fight VeloStrap over it.
+
+**Buttons:** Import, Export (VeloStrap/Bloxstrap JSON), Save as, Backup, Restore (any backup in `performance\backups`),
+Reset to default (Roblox's defaults = no flag file, backed up first), View (shows every live flag file).
+
+No FPS or ping effect is claimed: none was measured. The supported flags are graphics settings (MSAA, texture quality,
+grass, D3D11, DPI). Network flags like `DFIntConnectionMTUSize` are not on Roblox's list and do nothing.
