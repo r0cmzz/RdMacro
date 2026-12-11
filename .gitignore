@@ -1,0 +1,9 @@
+# Built by build.ps1 / tests\run-tests.ps1
+/obj/
+tests/bin/
+*.old.exe
+*.old2.exe
+
+# Personal data the app creates while running (your flags, backups, what is applied)
+/performance/
+error.log
