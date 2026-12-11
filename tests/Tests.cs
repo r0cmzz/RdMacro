@@ -38,6 +38,7 @@ namespace RdmTests
             if (args[0] == "--clicker") return ClickerStopTest(args[1]);
             if (args[0] == "--flags") return FlagTests.Run(args[1]);
             if (args[0] == "--perfui") return PerfUiTest(args[1]);
+            if (args[0] == "--m1") { appDir = args[1]; cfg = AppConfig.Load(args[1]); manager = new MacroManager(cfg, MacroCatalog.Create(cfg), SynchronizationContext.Current); Run("Original Macro V1 on AutoHotkey v2", TestM1V1); Console.WriteLine("PASSED " + passed + "   FAILED " + failed); return failed == 0 ? 0 : 1; }
             if (args[0].StartsWith("--") || !Directory.Exists(Path.Combine(args[0], "macros")))
             {
                 Console.WriteLine("Unknown option or not an app folder: " + args[0]);
@@ -75,7 +76,7 @@ namespace RdmTests
 
         private static void TestRuntimes()
         {
-            Check(cfg.AhkV1.Found && cfg.AhkV1.Version.StartsWith("1.1"), "AutoHotkey v1.1 found: " + cfg.AhkV1.Path + " " + cfg.AhkV1.Version);
+            Note("AutoHotkey v1.1 is no longer needed: every macro runs on v2.");
             Check(cfg.AhkV2.Found && cfg.AhkV2.Version.StartsWith("2."), "AutoHotkey v2 found: " + cfg.AhkV2.Path + " " + cfg.AhkV2.Version);
             foreach (var r in manager.All) Check(r.Availability() == null, r.Def.Id + " available (" + (r.Availability() ?? "ok") + ")");
         }
@@ -84,9 +85,9 @@ namespace RdmTests
         {
             var r = manager.Get("m1-v1");
             StartAndWait(r);
-            CheckCommandLine(r, "AutoHotkeyU64.exe", "Macro m1.ahk", "/on");
+            CheckCommandLine(r, "AutoHotkey64.exe", "Macro m1.ahk", "/on");
             string vars = AhkView(r.Pid, 65407, "enabled");
-            Check(Regex.IsMatch(vars, @"enabled\[[^\]]*\]: 1"), "enabled = 1 (armed by the app)", Line(vars, "enabled"));
+            Check(Regex.IsMatch(vars, @"(?m)^enabled\b[^\r\n]*:\s*1\s*$"), "enabled = 1 (armed by the app)", Line(vars, "enabled"));
             string keys = AhkView(r.Pid, 65408, "LButton");
             Check(keys.Contains("~F4") && keys.Contains("~F6") && keys.Contains("~LButton"), "hotkeys ~F4 (pause), ~F6 (quit), ~LButton registered");
             Note("Holding LMB needs your physical mouse button (the script checks the physical state), so the 120/s loop itself is not simulated.");

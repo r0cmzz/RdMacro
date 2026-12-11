@@ -22,7 +22,7 @@ namespace RogueDemonMacros.Macros
                 Name = "Original Macro V1",
                 Description = "Your AutoHotkey v1 clicker. Pressing the left mouse button in Roblox fires " +
                               "120 clicks per second. A long press stops it until you lift your finger.",
-                Kind = MacroKind.AutoHotkeyV1, Folder = "m1-v1", FileName = "Macro m1.ahk", Arguments = "/on",
+                Kind = MacroKind.AutoHotkeyV2, Folder = "m1-v1", FileName = "Macro m1.ahk", Arguments = "/on",
                 Controls = new[]
                 {
                     new KeyHint("Quick tap", "Burst of 10 fast clicks in Roblox"),
@@ -30,7 +30,7 @@ namespace RogueDemonMacros.Macros
                     new KeyHint("F4", "Pause / resume (starts armed)"),
                     new KeyHint("F6", "Quit (switch turns off)"),
                 },
-                Runtime = cfg.AhkV1,
+                Runtime = cfg.AhkV2,
             };
 
             string clickerKey = SpeedClickerSettings.HotkeyName();
