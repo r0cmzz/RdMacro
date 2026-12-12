@@ -13,7 +13,7 @@ Version 0.01 is the first real release.
 | Combat    | Block | Makes your block faster: every quick F tap sends a burst of blocks | `macros\block\Block.ahk` |
 | Breathing | V1 [Manual] | Fills the breathing bar with a single G press | `macros\breathing-v1\brthnX2.ahk` |
 | Breathing | V2 [Automatic] | Breathes for you automatically, without slowing you down | `macros\breathing-v2\auto-breathing.ahk` |
-| Performance | Fast Flags | Roblox graphics flags (see below) | built into the app |
+| Performance | RnmFastFlag v.1 | The app's own Fast Flags for a smoother game (see below) | built into the app |
 
 ## What's in 0.01
 
@@ -153,34 +153,22 @@ it receives. **It briefly takes over your keyboard and mouse**, so don't run it 
 Set `RDM_NO_INPUT=1` to skip the key and mouse part. Add `-Ui` to drive the real window and save
 screenshots to `tests\screenshots\`.
 
-## Performance: Fast Flags (VeloStrap)
+## Performance: RnmFastFlag v.1
 
-**Where your flags come from:** VeloStrap (a Bloxstrap fork) keeps them in
-`D:\Modifications\ClientSettings\ClientAppSettings.json` (your install on D:, which opens roblox:// links). An older copy in
-`%LOCALAPPDATA%\Velostrap` has the identical file. The app **reads** these and never writes to VeloStrap.
-Flag files in `Desktop\Macros\FastFlags` (.txt / .json) are imported too.
+The app's own Fast Flags, made for Rogue Demon, and the only configuration in the app. They live only
+inside RD Macros: they can't be exported, imported elsewhere or swapped for another set.
 
-**What Roblox actually reads:** since 29 Sep 2025 Roblox only accepts an
-[allowlist of 18 flags](https://devforum.roblox.com/t/allowlist-for-local-client-configuration-via-fast-flags/3966569)
-from `ClientAppSettings.json`. Every other flag is ignored, whoever writes it. Of your 98 VeloStrap flags, 11 are on
-the list. The app shows all 98, explains each ignored/invalid one, and only writes the 11 (each can be switched off or
-edited). If Roblox changes the list, put the new names in `performance\allowlist.txt` (one per line).
+- Only flags Roblox still reads (since 29 Sep 2025 Roblox ignores every flag that isn't on its
+  [allowlist](https://devforum.roblox.com/t/allowlist-for-local-client-configuration-via-fast-flags/3966569),
+  which is why most "FPS boost" flags in older videos do nothing).
+- Lighter graphics plus less lighting work for the CPU during fights, for steadier frames.
+- The game's UI size is never changed, so Breathing V2 keeps reading the bar correctly.
 
 **The switch:**
-- **ON:** backs up, writes the enabled supported flags into `ClientSettings\ClientAppSettings.json` of every Roblox player
-  version in `%LOCALAPPDATA%\Roblox\Versions`, keeps any other keys in those files, reads them back to check, and only then
+- **ON:** writes RnmFastFlag v.1 into `ClientSettings\ClientAppSettings.json` of every Roblox player version in
+  `%LOCALAPPDATA%\Roblox\Versions`, keeps any other keys in those files, reads them back to check, and only then
   shows ACTIVE. What it changed is recorded in `performance\applied.json`.
-- **OFF:** if nothing touched the files since, they go back byte for byte (files/folders the app created are removed).
-  If something else changed one of the app's values since, that value is left alone and reported as a conflict.
-- The state is always read from the files: after a restart the app shows the real state. **NEEDS RE-APPLY** means Roblox
-  updated (new version folder). **CHANGED OUTSIDE** means another program edited the file.
-- **Roblox reads flags only when it starts.** Turning flags on or off does nothing to a Roblox that is already open:
-  close Roblox completely (the whole app, not just the game) and start it again.
-- If you launch Roblox **through VeloStrap**, VeloStrap installs its own Roblox copy and writes its own flag file into it on every
-  launch. The app reports that copy but doesn't fight VeloStrap over it.
-
-**Buttons:** Import, Export (VeloStrap/Bloxstrap JSON), Save as, Backup, Restore (any backup in `performance\backups`),
-Reset to default (Roblox's defaults = no flag file, backed up first), View (shows every live flag file).
-
-No FPS or ping effect is claimed: none was measured. The supported flags are graphics settings (MSAA, texture quality,
-grass, D3D11, DPI). Network flags like `DFIntConnectionMTUSize` are not on Roblox's list and do nothing.
+- **OFF:** the files go back byte for byte (files/folders the app created are removed).
+- **Roblox reads flags only when it starts:** close Roblox completely and start it again after switching.
+- **NEEDS RE-APPLY** means Roblox updated (new version folder). **CHANGED OUTSIDE** means another program edited the file.
+- **Reset to default** removes Roblox's flag files so Roblox uses its own defaults. **View** shows the live flag files.

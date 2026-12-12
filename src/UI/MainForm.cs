@@ -26,7 +26,7 @@ namespace RogueDemonMacros.UI
         private readonly Canvas content = new Canvas { Dock = DockStyle.Fill };
         private readonly List<CategoryPage> pages = new List<CategoryPage>();
         private readonly Dictionary<MacroCategory, Control> pageOf = new Dictionary<MacroCategory, Control>();
-        private readonly MacroCategory perfCategory = new MacroCategory { Id = "performance", Title = "Performance", Glyph = "performance", Versions = new MacroDefinition[0] };
+        private readonly MacroCategory perfCategory = new MacroCategory { Id = "performance", Title = "FastFlag", Glyph = "performance", Versions = new MacroDefinition[0] };
         private PerformancePage perfPage;
         private readonly Toast toast = new Toast();
         private readonly PageTransition transition = new PageTransition();
@@ -82,7 +82,7 @@ namespace RogueDemonMacros.UI
             pageOf[perfCategory] = perfPage;
             content.Controls.Add(perfPage);
             var perfNav = sidebar.Items.First(n => n.Category == perfCategory);
-            perfNav.Subtitle = "Fast Flags";
+            perfNav.Subtitle = "RnmFastFlag v.1";
             Action syncPerf = delegate
             {
                 var st = perfPage.State;

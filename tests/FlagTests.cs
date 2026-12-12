@@ -50,7 +50,7 @@ namespace RdmTests
             var velo = inst.FindVeloStrap();
             foreach (var v in velo) Console.WriteLine("    found: " + v.DataDir + (v.IsLinkHandler ? "  (opens roblox:// links)" : "") + "  flags " + (v.FlagsHash ?? "missing").Substring(0, 12));
             realVelo = velo.FirstOrDefault(v => v.IsLinkHandler);
-            Check(realVelo != null && realVelo.DataDir.Equals(@"D:", StringComparison.OrdinalIgnoreCase) || realVelo != null && realVelo.DataDir.TrimEnd('\\').Equals("D:", StringComparison.OrdinalIgnoreCase), "the install roblox:// links use is found (D:\\)", realVelo == null ? "none" : realVelo.DataDir);
+            Check(realVelo != null, "the install roblox:// links use is found (" + (realVelo == null ? "none" : realVelo.DataDir) + ")");
             Check(velo.Select(v => v.FlagsHash).Distinct().Count() == 1, "both installs have the same flags (imported once, no duplicate)");
 
             Section("Import your real VeloStrap flags (read only)");
@@ -116,7 +116,8 @@ namespace RdmTests
             Section("Sandbox setup (copies of your real files)");
             veloDir = Path.Combine(sandbox, "Velostrap");
             Directory.CreateDirectory(Path.Combine(veloDir, @"Modifications\ClientSettings"));
-            File.Copy(@"D:\Settings.json", Path.Combine(veloDir, "Settings.json"));
+            string veloSettings = Path.Combine(realVelo.DataDir, "Settings.json");
+            if (File.Exists(veloSettings)) File.Copy(veloSettings, Path.Combine(veloDir, "Settings.json"));
             File.Copy(realVelo.FlagsFile, Path.Combine(veloDir, @"Modifications\ClientSettings\ClientAppSettings.json"));
             vA = MakeVersion("version-aaaa");                  // no flag file yet
             vB = MakeVersion("version-bbbb");                  // has its own flags already
@@ -151,6 +152,42 @@ namespace RdmTests
             Check(!File.Exists(Cas(vA)) && !Directory.Exists(Path.GetDirectoryName(Cas(vA))), "version-aaaa: the file and folder the app created are gone again");
             Check(FlagConfig.HashFile(Cas(vB)) == bHash, "version-bbbb: byte-for-byte the original file again");
             Check(NewEngine(data).Detect().State == FlagState.Inactive, "state INACTIVE (fresh engine too)");
+
+            Section("Rogue Demon · Smooth preset: ON, then OFF");
+            var rd = RogueDemonPreset.Create();
+            r = eng.Apply(rd);
+            Check(r.Ok, "apply preset: " + r.Message, r.Message);
+            var mrd = Map(Cas(vA));
+            Check(mrd.Count == RogueDemonPreset.Flags.Length, "version-aaaa: all " + RogueDemonPreset.Flags.Length + " preset flags written (" + mrd.Count + ")");
+            Check(RogueDemonPreset.Flags.All(f => mrd.ContainsKey(f[0]) && mrd[f[0]] == "\"" + f[1] + "\""), "every preset value written exactly");
+            Check(!mrd.ContainsKey("DFFlagDisableDPIScale"), "UI size flag NOT written (keeps the breathing bar where V2 reads it)");
+            Check(Map(Cas(vB))["FFlagSomethingElse"] == "\"True\"", "version-bbbb: unrelated flag kept");
+            Check(eng.Detect().State == FlagState.Active, "state ACTIVE");
+            r = eng.Revert();
+            Check(r.Ok && !File.Exists(Cas(vA)) && FlagConfig.HashFile(Cas(vB)) == bHash, "OFF: both versions back byte for byte");
+
+            Section("Only RnmFastFlag v.1: the Performance page switches an old applied config over");
+            {
+                string pdata = Path.Combine(sandbox, "page-data");
+                var peng = NewEngine(pdata);
+                var pstore = new ConfigStore(pdata);
+                pstore.Save(cfg);                                   // an old "VeloStrap" copy in the app
+                var other = FlagConfig.FromFile("Old one", Path.Combine(veloDir, @"Modifications\ClientSettings\ClientAppSettings.json"));
+                other.Name = "Old one"; pstore.Save(other);
+                Check(peng.Apply(cfg).Ok && peng.LoadLedger().ConfigName == "VeloStrap", "setup: an old config is applied");
+                using (var probe = new System.Windows.Forms.Form()) RogueDemonMacros.UI.Theme.Init(probe);
+                var page = new RogueDemonMacros.UI.PerformancePage(new RogueDemonMacros.Macros.MacroCategory { Id = "performance", Title = "Performance", Versions = new RogueDemonMacros.Macros.MacroDefinition[0] },
+                                                                   2, peng, (s, k) => { });
+                var names = pstore.LoadAll().Select(c => c.Name).ToList();
+                Check(names.Count == 1 && names[0] == RogueDemonPreset.Name, "only RnmFastFlag v.1 is left in the app: " + string.Join(", ", names.ToArray()));
+                var led = NewEngine(pdata).LoadLedger();
+                Check(led != null && led.ConfigName == RogueDemonPreset.Name, "the applied config is now RnmFastFlag v.1");
+                var mp = Map(Cas(vA));
+                Check(mp.Count == RogueDemonPreset.Flags.Length && RogueDemonPreset.Flags.All(f => mp.ContainsKey(f[0])), "Roblox file has exactly the " + RogueDemonPreset.Flags.Length + " RnmFastFlag flags (" + mp.Count + ")");
+                Check(!mp.ContainsKey("DFFlagDisableDPIScale") && !mp.ContainsKey("FFlagDebugSkyGray"), "nothing left over from the old config");
+                Check(NewEngine(pdata).Revert().Ok && !File.Exists(Cas(vA)) && FlagConfig.HashFile(Cas(vB)) == bHash, "OFF afterwards: Roblox files back byte for byte");
+                page.Dispose();
+            }
 
             Section("Edit a supported flag, switch one off");
             var msaa = cfg.Flags.First(f => f.Name == "FIntDebugForceMSAASamples");
@@ -224,6 +261,12 @@ namespace RdmTests
         private static void RealCycle()
         {
             Section("REAL: ON / restart / OFF on your actual Roblox folders");
+            // This one writes to your real Roblox folders (and puts them back), so it only runs when asked.
+            if (Environment.GetEnvironmentVariable("RDM_REAL_FLAGS") != "1")
+            {
+                Console.WriteLine("  [NOTE] skipped: it touches your real Roblox folders. Set RDM_REAL_FLAGS=1 to run it.");
+                return;
+            }
             var inst = RobloxInstall.ForThisPc();
             string data = Path.Combine(sandbox, "real-data");
             var eng = new FlagEngine(data, inst);

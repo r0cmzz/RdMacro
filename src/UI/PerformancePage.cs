@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -10,7 +10,7 @@ using RogueDemonMacros.Performance;
 namespace RogueDemonMacros.UI
 {
     /// <summary>
-    /// PERFORMANCE: your VeloStrap Fast Flags, applied to Roblox for real.
+    /// PERFORMANCE: Fast Flags (the built-in RnmFastFlag preset, or your own), applied to Roblox for real.
     /// The switch shows the state read from Roblox's files (FlagEngine.Detect), never a remembered one.
     /// </summary>
     public sealed class PerformancePage : Canvas
@@ -64,9 +64,10 @@ namespace RogueDemonMacros.UI
             list.ValueEdited = EditValue;
             flagsCard.Controls.Add(list);
 
-            configButton.Click += delegate { ShowConfigMenu(); };
+            configButton.Glyph = null;   // RnmFastFlag v.1 is the only configuration: nothing to choose
+            configButton.Cursor = Cursors.Default;
             flagsCard.Controls.Add(configButton);
-            tips.SetToolTip(configButton, "Choose, save or delete a configuration");
+            tips.SetToolTip(configButton, "RnmFastFlag v.1: the app's own Fast Flags (the only configuration)");
             reimport.Click += delegate { Reimport(); };
             flagsCard.Controls.Add(reimport);
             foreach (var id in new[] { "all", "applies", "ignored", "invalid" })
@@ -96,29 +97,41 @@ namespace RogueDemonMacros.UI
         private void LoadConfigs()
         {
             importNotes.Clear();
-            configs = store.LoadAll();
-            // First run: bring in your VeloStrap flags (read only, never changed).
-            var velo = engine.VeloStrap();
-            var main = velo.FirstOrDefault(v => v.IsLinkHandler) ?? velo.FirstOrDefault();
-            if (main != null && File.Exists(main.FlagsFile) && !configs.Any(c => c.Name == "VeloStrap"))
+            // RnmFastFlag v.1 is the ONLY configuration. Every other saved copy in the app (VeloStrap, the old
+            // "Rogue Demon · Smooth", imports) is deleted. Only the app's own copies: VeloStrap's files and your
+            // Desktop files are never touched, and nothing is imported from them any more.
+            var all = store.LoadAll();
+            var rnm = all.FirstOrDefault(c => c.Name == RogueDemonPreset.Name);
+            if (rnm == null)
             {
-                try { var c = FlagConfig.FromFile("VeloStrap", main.FlagsFile); store.Save(c); configs.Add(c); }
-                catch (Exception ex) { importNotes.Add(ex.Message); }
+                rnm = RogueDemonPreset.Create();
+                try { store.Save(rnm); } catch (Exception ex) { importNotes.Add("Couldn't save RnmFastFlag v.1: " + ex.Message); }
             }
-            if (velo.Count == 0) importNotes.Add("VeloStrap wasn't found. You can still import a flag file with Import.");
-            // Your own flag files in Desktop\Macros\FastFlags.
-            foreach (var file in DesktopFlagFiles())
+            foreach (var other in all.Where(c => c.Name != RogueDemonPreset.Name))
             {
-                if (configs.Any(c => string.Equals(c.SourceFile, file, StringComparison.OrdinalIgnoreCase))) continue;
-                string name = Unique(Path.GetFileNameWithoutExtension(file));
-                try { var c = FlagConfig.FromFile(name, file); store.Save(c); configs.Add(c); }
-                catch (Exception ex) { importNotes.Add(ex.Message); }
+                try { store.Delete(other.Name); } catch (Exception) { }
             }
-            string sel = File.Exists(selectedFile) ? File.ReadAllText(selectedFile).Trim() : null;
+            configs = new List<FlagConfig> { rnm };
+            current = rnm;
+            try { File.WriteAllText(selectedFile, rnm.Name); } catch (Exception) { }
+
+            // Another configuration is applied to Roblox (an old one)? Switch it over: put Roblox's files back
+            // exactly as they were before it, then apply RnmFastFlag v.1 instead.
             Ledger ledger = null;
             try { ledger = engine.LoadLedger(); } catch (Exception) { }
-            current = configs.FirstOrDefault(c => c.Name == (ledger != null ? ledger.ConfigName : sel))
-                   ?? configs.FirstOrDefault(c => c.Name == sel) ?? configs.FirstOrDefault();
+            if (ledger != null && ledger.ConfigName != rnm.Name)
+            {
+                var off = engine.Revert();
+                if (!off.Ok)
+                    importNotes.Add("The old flags \"" + ledger.ConfigName + "\" couldn't be switched off: " + off.Message);
+                else
+                {
+                    var on = engine.Apply(rnm);
+                    importNotes.Add(on.Ok
+                        ? "Switched from \"" + ledger.ConfigName + "\" to RnmFastFlag v.1. Close Roblox completely and start it again."
+                        : "The old flags were switched off, but RnmFastFlag v.1 couldn't be applied: " + on.Message);
+                }
+            }
             AfterConfigChange();
         }
 
@@ -176,7 +189,7 @@ namespace RogueDemonMacros.UI
 
         private void UpdateReimport()
         {
-            reimport.Visible = current != null && VeloSourceChanged(current);
+            reimport.Visible = false;   // VeloStrap is no longer used
         }
 
         private bool VeloSourceChanged(FlagConfig c)
@@ -233,7 +246,7 @@ namespace RogueDemonMacros.UI
                 if (state.State == FlagState.ChangedOutside) toast("Fast Flags: Roblox's flag file was changed outside the app. Check the Performance page.", ToastKind.Error);
                 else if (state.State == FlagState.NeedsReapply) toast("Fast Flags: Roblox updated, so the new version needs Re-apply.", ToastKind.Info);
             }
-            if (quiet && current != null && reimport.Visible != VeloSourceChanged(current)) UpdateReimport();
+            // (VeloStrap re-import removed)
             status.Sync();
             Invalidate(new Rectangle(0, 0, Width, Theme.S(HeaderHeight)));
             if (StateChanged != null) StateChanged();
@@ -460,10 +473,9 @@ namespace RogueDemonMacros.UI
             base.OnLayout(e);
             if (status == null) return;
             int pad = Theme.S(36), top = Theme.S(HeaderHeight);
-            status.SetBounds(pad, top, Width - pad * 2, Theme.S(150));
-            int fy = status.Bottom + Theme.S(14);
-            flagsCard.SetBounds(pad, fy, Width - pad * 2, Math.Max(Theme.S(160), Height - fy - Theme.S(58)));
-            LayoutFlagsCard();
+            // Simple page: one card. The technical flag list is not shown (flagsCard stays hidden).
+            status.SetBounds(pad, top, Width - pad * 2, Theme.S(300));
+            flagsCard.Visible = false;
         }
 
         private void LayoutFlagsCard()
@@ -520,10 +532,10 @@ namespace RogueDemonMacros.UI
             float y = Theme.Sf(6);
             Gfx.DrawSpaced(g, "CATEGORY  0" + (Index + 1), kickerFont, Theme.Red, pad, y, Theme.Sf(2f));
             y += Theme.Sf(14);
-            using (var b = new SolidBrush(Theme.Text)) g.DrawString("PERFORMANCE", titleFont, b, pad - Theme.Sf(4), y);
+            using (var b = new SolidBrush(Theme.Text)) g.DrawString(Category.Title.ToUpperInvariant(), titleFont, b, pad - Theme.Sf(4), y);
             y += titleFont.GetHeight(g);
             using (var b = new SolidBrush(Theme.TextMuted))
-                g.DrawString("Your VeloStrap Fast Flags, applied to Roblox's own flag file. Only flags Roblox still reads are applied.", subFont, b, pad, y);
+                g.DrawString("RnmFastFlag v.1: the app's own Fast Flags for a smoother Rogue Demon.", subFont, b, pad, y);
 
             float rx = Width - pad, ly = Theme.Sf(40);
             float lw = Gfx.MeasureSpaced(g, "FAST FLAGS", smallLabel, Theme.Sf(1.6f));
@@ -566,6 +578,7 @@ namespace RogueDemonMacros.UI
             private readonly Font tagFont = Theme.BodySemi(7.25f);
             private readonly Font headFont = Theme.DisplayBold(21f);
             private readonly Font lineFont = Theme.Body(9f);
+            private readonly Font infoFont = Theme.Body(9.75f);
             private readonly ToolTip tips = new ToolTip();
 
             public StatusCard(PerformancePage page)
@@ -579,14 +592,8 @@ namespace RogueDemonMacros.UI
                 reapply.Click += delegate { page.Reapply(); };
                 reapply.BackColor = Theme.Surface;
                 Controls.Add(reapply);
-                Add("Import", "import", "Import a flag file (.json / .txt) as a new configuration", delegate { page.Import(); });
-                Add("Export", "export", "Export the selected configuration as JSON (VeloStrap / Bloxstrap format)", delegate { page.Export(); });
-                Add("Save as", "save", "Save a copy of the selected configuration under a new name", delegate { page.SaveAs(); });
-                Add("Backup", "folder", "Back up Roblox's current flag files now", delegate { page.BackupNow(); });
-                FlatButton restore = null;
-                restore = Add("Restore", "restore", "Put Roblox's flag files back from a backup", delegate { page.RestoreMenu(restore); });
-                Add("Reset to default", "reset", "Remove Roblox's flag files so Roblox uses its defaults (backed up first)", delegate { page.Reset(); });
-                Add("View", "eye", "See the flag files Roblox and VeloStrap have right now", delegate { page.View(); });
+                // RnmFastFlag v.1 is the only configuration: no import, export, save-as, restore or view.
+                Add("Reset to default", "reset", "Remove Roblox's flag files so Roblox uses its defaults", delegate { page.Reset(); });
             }
 
             private FlatButton Add(string text, string glyph, string tip, EventHandler click)
@@ -657,33 +664,65 @@ namespace RogueDemonMacros.UI
                 float th = g.MeasureString("F", tagFont, 1000, StringFormat.GenericTypographic).Height;
                 Gfx.DrawSpaced(g, tag, tagFont, Gfx.Mix(Theme.TextMuted, Color.White, a), tr.X + Theme.Sf(9), tr.Y + (tr.Height - th) / 2, Theme.Sf(1.4f));
 
-                // headline: the REAL state
+                // name + simple state: ON / OFF (or the problem, in amber)
+                // Name and state share one line with the pill: all three centred on the pill's middle.
+                var tf = StringFormat.GenericTypographic;
                 float hx = tr.Right + Theme.Sf(14);
+                SizeF ns = g.MeasureString(RogueDemonPreset.Name, headFont, 1000, tf);
+                float hy = tr.Y + (tr.Height - ns.Height) / 2;
+                using (var b = new SolidBrush(Theme.Text))
+                    g.DrawString(RogueDemonPreset.Name, headFont, b, hx, hy, tf);
+                string st = s.State == FlagState.Active ? "ON" : s.State == FlagState.Inactive ? "OFF" : s.Headline;
                 using (var b = new SolidBrush(StateColor(s.State)))
-                    g.DrawString(s.Headline ?? "", headFont, b, hx, P - Theme.Sf(9));
+                    g.DrawString(st, headFont, b, hx + ns.Width + Theme.Sf(14), hy, tf);
 
-                // lines
-                float y = P + Theme.Sf(34);
-                float maxW = (reapply.Visible ? reapply.Left : Toggle.Left) - P - Theme.Sf(10);
-                string line1;
-                var cfg = page.current;
-                string why;
-                int reads = cfg == null ? 0 : page.engine.Applicable(cfg).Count;
-                if (s.IsOn)
-                    line1 = "Applied: \"" + s.ConfigName + "\", " + s.FlagsMatching + "/" + s.FlagsApplied + " values in place  ·  since " + s.AppliedAt +
-                            (page.PendingChanges() ? "  ·  selected config differs: Re-apply to update" : "");
-                else
-                    line1 = cfg == null ? "No configuration yet: use Import." :
-                            "Selected: \"" + cfg.Name + "\", " + reads + " of " + cfg.Flags.Count + " flags will be applied (" + cfg.Flags.Count(f => page.Classify(f, out why) == FlagSupport.NotAllowlisted) + " are ignored by Roblox).";
-                DrawLine(g, line1, Theme.TextMuted, P, y, maxW);
-                y += lineFont.GetHeight(g) + Theme.Sf(4);
+                float y = P + Theme.Sf(50);
+                float W = Width - P * 2;
 
-                string line2; Color c2 = Theme.TextFaint;
-                var folders = s.Folders.Where(f => !f.ManagedByVeloStrap).ToList();
-                if (s.Details.Count > 0 && s.State != FlagState.Inactive) { line2 = s.Details[0]; c2 = Theme.Amber; }
-                else if (s.RobloxRunning) { line2 = "Roblox is open. It reads flags only when it starts: close Roblox completely and reopen it after turning this on or off."; c2 = Theme.Amber; }
-                else line2 = folders.Count == 0 ? "No Roblox player found." : "Roblox: " + string.Join(", ", folders.Select(f => f.Version).ToArray()) + "   ·   " + page.engine.Rules.AllowlistCount + " flags on Roblox's allowlist";
-                DrawLine(g, line2, c2, P, y, maxW);
+                // info: what it is
+                const string info = "The app's own Fast Flags, made for Rogue Demon. Lighter graphics and less work for your PC " +
+                                    "during fights, so the game runs smoother and steadier. They only work through RD Macros.";
+                using (var b = new SolidBrush(Theme.TextMuted))
+                {
+                    float ih = g.MeasureString(info, infoFont, (int)W).Height;
+                    g.DrawString(info, infoFont, b, new RectangleF(P, y, W, ih + 2));
+                    y += ih + Theme.Sf(14);
+                }
+
+                // what you get
+                foreach (var point in new[]
+                {
+                    "Higher, steadier FPS: lighter graphics, textures and effects",
+                    "Smoother fights: less lighting work for your CPU when things move",
+                    "Your game's buttons and bars stay the same, so the breathing macro keeps working",
+                })
+                {
+                    float d = Theme.Sf(6), lh = lineFont.GetHeight(g);
+                    using (var b = new SolidBrush(Theme.Red)) g.FillEllipse(b, P + Theme.Sf(2), y + (lh - d) / 2, d, d);
+                    DrawLine(g, point, Theme.Text, P + Theme.Sf(16), y, W - Theme.Sf(16));
+                    y += lh + Theme.Sf(8);
+                }
+                y += Theme.Sf(8);
+
+                // the note: restart Roblox after switching (amber while Roblox is open)
+                bool open = s.RobloxRunning;
+                Color nc = open ? Theme.Amber : Theme.TextMuted;
+                string note = "Turn it on (or off), then close Roblox completely and open it again. Roblox only reads Fast Flags when it starts." +
+                              (open ? "  Roblox is open right now." : "");
+                float boxH = Theme.Sf(48);
+                var box = new RectangleF(P, y, W, boxH);
+                Gfx.FillRound(g, Gfx.Alpha(nc, 22), box, Theme.Sf(8));
+                Gfx.StrokeRound(g, Gfx.Alpha(nc, 90), Theme.Sf(1), box, Theme.Sf(8));
+                float isz = Theme.Sf(16);
+                Glyphs.Draw(g, open ? "warning" : "info", new RectangleF(box.X + Theme.Sf(12), box.Y + (boxH - isz) / 2, isz, isz), nc, Theme.Sf(1.5f));
+                using (var b = new SolidBrush(Gfx.Mix(nc, Theme.Text, 0.35f)))
+                using (var f = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisWord })
+                    g.DrawString(note, lineFont, b, new RectangleF(box.X + Theme.Sf(38), box.Y, box.Width - Theme.Sf(50), boxH), f);
+                y += boxH + Theme.Sf(8);
+
+                // a real problem (Roblox updated, file changed by something else): say it plainly
+                if (s.State != FlagState.Active && s.State != FlagState.Inactive && s.Details.Count > 0)
+                    DrawLine(g, s.Details[0], Theme.Amber, P, y, W);
 
                 using (var pen = new Pen(Theme.Border)) g.DrawLine(pen, P, Height - Theme.Sf(52), Width - P, Height - Theme.Sf(52));
             }
