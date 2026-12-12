@@ -44,11 +44,14 @@ touched. Every change in the copies is marked `[Rogue Demon Macros]`.
 
 - `Macro m1.ahk` (Original Macro V1)
   - starts armed when the app turns it on (same as pressing F4 once);
-  - **long press**: a press longer than 0.25 s (`holdMs` at the top of the script) stops the macro
-    completely (no clicks, the game sees the button up) until you lift your finger; the next press
-    clicks fast again.
-    Short presses work as before (120 clicks/s while pressed). Note: the first 0.25 s of a long
-    press is still rapid clicks, because that's how it tells a long press apart.
+  - **quick tap**: your click reaches the game, and after you lift your finger it sends a burst of
+    10 fast clicks;
+  - **long press** (longer than 0.2 s, `holdMs` at the top of the script): the macro does nothing at
+    all, so the game gets your real hold (skills charge) until you let go;
+  - pressing again during a burst stops it, and that press counts as a new tap or hold (never lost).
+    If it lands exactly as the burst clicks, no "release" is sent, so a hold is never broken;
+  - only inside Roblox: anywhere else the button is completely normal, and a burst stops if you
+    leave Roblox.
 - `brthnX2.ahk` (V1 [Manual]): added F4 (suspend / resume) and F6 (quit). Ctrl+G and Ctrl+Shift+G
   still work too.
 - `auto-breathing.ahk` (V2 [Automatic]): **rewritten** as smart automatic breathing (see below).
