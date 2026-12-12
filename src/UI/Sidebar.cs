@@ -17,15 +17,15 @@ namespace RogueDemonMacros.UI
         private readonly Tween hover, select, live;
         private bool selected;
         private string runningLabel;   // "V2 ON" or null
-        private readonly Font titleFont = Theme.Display(15f);
-        private readonly Font subFont = Theme.Body(8.25f);
+        private readonly Font titleFont = Theme.Display(14.5f);
+        private readonly Font subFont = Theme.Body(8f);
         private readonly Font pillFont = Theme.BodySemi(7f);
 
         public NavItem(MacroCategory cat)
         {
             Category = cat;
             BackColor = Theme.Sidebar;
-            Height = Theme.S(64);
+            Height = Theme.S(58);
             Cursor = Cursors.Hand;
             hover = new Tween(this, 0, 150);
             select = new Tween(this, 0, 220);
@@ -74,39 +74,51 @@ namespace RogueDemonMacros.UI
             Theme.Quality(g);
             g.Clear(Theme.Sidebar);
             float s = select.Value, h = hover.Value, lv = live.Value;
-            var r = new RectangleF(Theme.Sf(12), Theme.Sf(3), Width - Theme.Sf(24), Height - Theme.Sf(6));
-            Color bg = Gfx.Mix(Gfx.Alpha(Theme.Surface, 0), Theme.Surface, Math.Max(s, h * 0.6f));
-            Gfx.FillRound(g, bg, r, Theme.Sf(10));
+            var r = new RectangleF(Theme.Sf(12), Theme.Sf(2), Width - Theme.Sf(24), Height - Theme.Sf(4));
+
+            // Hover: a faint surface. Selected: a red wash fading to the right + a red bar on the left.
+            if (h > 0.01f && s < 0.99f)
+                Gfx.FillRound(g, Gfx.Alpha(Theme.Surface, (int)(255 * h * (1 - s))), r, Theme.Sf(10));
             if (s > 0.01f)
             {
-                Gfx.StrokeRound(g, Gfx.Alpha(Theme.Border, (int)(255 * s)), Theme.Sf(1), r, Theme.Sf(10));
-                float bh = r.Height * 0.46f * s;
+                using (var path = Gfx.Round(r, Theme.Sf(10)))
+                using (var lg = new LinearGradientBrush(r, Gfx.Alpha(Theme.Red, (int)(46 * s)), Gfx.Alpha(Theme.Red, 0), LinearGradientMode.Horizontal))
+                    g.FillPath(lg, path);
+                float bh = r.Height * 0.56f * s;
                 Gfx.FillRound(g, Theme.Red, new RectangleF(r.X, r.Y + (r.Height - bh) / 2, Theme.Sf(3), bh), Theme.Sf(1.5f));
             }
 
-            // icon tile
-            float ts = Theme.Sf(36);
+            // icon: a small round badge, red while selected or running
+            float ts = Theme.Sf(34);
             var tile = new RectangleF(r.X + Theme.Sf(14), r.Y + (r.Height - ts) / 2, ts, ts);
-            Gfx.FillRound(g, Gfx.Mix(Theme.SurfaceRaised, Theme.RedDeep, Math.Max(s, lv) * 0.9f), tile, Theme.Sf(9));
-            float gs = Theme.Sf(20);
+            float hot = Math.Max(s, lv);
+            Gfx.FillRound(g, Gfx.Mix(Theme.SurfaceRaised, Theme.RedDeep, hot), tile, Theme.Sf(10));
+            if (hot > 0.01f) Gfx.StrokeRound(g, Gfx.Alpha(Theme.Red, (int)(110 * hot)), Theme.Sf(1), tile, Theme.Sf(10));
+            float gs = Theme.Sf(18);
             Glyphs.Draw(g, Category.Glyph, new RectangleF(tile.X + (ts - gs) / 2, tile.Y + (ts - gs) / 2, gs, gs),
-                Gfx.Mix(Theme.TextMuted, Theme.RedSoft, Math.Max(s, lv)), Theme.Sf(1.6f));
+                Gfx.Mix(Gfx.Mix(Theme.TextFaint, Theme.TextMuted, h), Theme.RedSoft, hot), Theme.Sf(1.6f));
 
-            float tx = tile.Right + Theme.Sf(12);
+            float tx = tile.Right + Theme.Sf(13);
+            var tf = StringFormat.GenericTypographic;
             using (var b = new SolidBrush(Gfx.Mix(Theme.TextMuted, Theme.Text, Math.Max(s, h))))
-                g.DrawString(Category.Title.ToUpperInvariant(), titleFont, b, tx - Theme.Sf(2), r.Y + Theme.Sf(9));
+                g.DrawString(Category.Title.ToUpperInvariant(), titleFont, b, tx, r.Y + Theme.Sf(10), tf);
             using (var b = new SolidBrush(Theme.TextFaint))
-                g.DrawString(Subtitle ?? Category.Versions.Length + " versions", subFont, b, tx, r.Y + Theme.Sf(32));
+                g.DrawString(Subtitle ?? Category.Versions.Length + " versions", subFont, b, tx + Theme.Sf(1), r.Y + Theme.Sf(32), tf);
 
-            // status pill
-            string pill = runningLabel ?? "OFF";
-            var fmt = StringFormat.GenericTypographic;
-            SizeF ps = g.MeasureString(pill, pillFont, 1000, fmt);
-            var pr = new RectangleF(r.Right - ps.Width - Theme.Sf(30), r.Y + (r.Height - Theme.Sf(20)) / 2, ps.Width + Theme.Sf(18), Theme.Sf(20));
-            Gfx.FillRound(g, Gfx.Mix(Gfx.Alpha(Theme.SurfaceRaised, 0), Gfx.Alpha(Theme.Red, 40), lv), pr, pr.Height / 2);
-            Gfx.StrokeRound(g, Gfx.Mix(Theme.Border, Gfx.Alpha(Theme.Red, 160), lv), Theme.Sf(1), pr, pr.Height / 2);
+            // status on the right: a glowing red dot + its label while on, a quiet "OFF" otherwise
+            string label = runningLabel ?? "OFF";
+            SizeF ps = g.MeasureString(label, pillFont, 1000, tf);
+            float rx = r.Right - Theme.Sf(14), cy = r.Y + r.Height / 2;
             using (var b = new SolidBrush(Gfx.Mix(Theme.TextFaint, Theme.RedSoft, lv)))
-                g.DrawString(pill, pillFont, b, pr.X + Theme.Sf(9), pr.Y + (pr.Height - ps.Height) / 2, fmt);
+                g.DrawString(label, pillFont, b, rx - ps.Width, cy - ps.Height / 2, tf);
+            if (lv > 0.01f)
+            {
+                float d = Theme.Sf(7), dx = rx - ps.Width - Theme.Sf(9) - d;
+                using (var glow = new SolidBrush(Gfx.Alpha(Theme.Red, (int)(60 * lv))))
+                    g.FillEllipse(glow, dx - d * 0.6f, cy - d * 1.1f, d * 2.2f, d * 2.2f);
+                using (var b = new SolidBrush(Gfx.Alpha(Theme.Red, (int)(255 * lv))))
+                    g.FillEllipse(b, dx, cy - d / 2, d, d);
+            }
         }
     }
 
@@ -125,6 +137,8 @@ namespace RogueDemonMacros.UI
         private readonly Font rtFont = Theme.Body(8f);
 
         public event Action<MacroCategory> CategoryClicked;
+        private int dividerY = -1;   // the line between the macros and FastFlag
+        private readonly List<KeyValuePair<string, int>> sections = new List<KeyValuePair<string, int>>();   // label, y
 
         public Sidebar(AppConfig cfg, IEnumerable<MacroCategory> cats, Bitmap logo)
         {
@@ -132,9 +146,18 @@ namespace RogueDemonMacros.UI
             this.logo = logo;
             BackColor = Theme.Sidebar;
             Width = Theme.S(272);
-            int y = Theme.S(246);
+            // Two sections: GAMEPLAY (combat, breathing), a line, then OPTIMIZE (FastFlag).
+            int y = Theme.S(232);
+            sections.Add(new KeyValuePair<string, int>("GAMEPLAY", y - Theme.S(22)));
             foreach (var c in cats)
             {
+                if (c.Id == "performance" && Items.Count > 0)
+                {
+                    y += Theme.S(10);
+                    dividerY = y;
+                    y += Theme.S(32);
+                    sections.Add(new KeyValuePair<string, int>("OPTIMIZE", y - Theme.S(22)));
+                }
                 var item = new NavItem(c) { Width = Width, Top = y };
                 var cc = c;
                 item.Click += delegate { if (CategoryClicked != null) CategoryClicked(cc); };
@@ -162,9 +185,14 @@ namespace RogueDemonMacros.UI
         {
             base.OnLayout(e);
             foreach (var i in Items) i.Width = Width;
-            StopAll.SetBounds(Theme.S(24), Height - Theme.S(132), Width - Theme.S(48), Theme.S(38));
-            int uw = Theme.S(130);
-            UpdateButton.SetBounds(Width - Theme.S(24) - uw, Height - Theme.S(40), uw, Theme.S(28));
+            // Bottom: [Update to x] (when there is one) · Stop all · a status line (AutoHotkey + version).
+            int bottom = Height - Theme.S(52);
+            if (UpdateButton.Visible)
+            {
+                UpdateButton.SetBounds(Theme.S(24), bottom - Theme.S(34), Width - Theme.S(48), Theme.S(34));
+                bottom = UpdateButton.Top - Theme.S(8);
+            }
+            StopAll.SetBounds(Theme.S(24), bottom - Theme.S(38), Width - Theme.S(48), Theme.S(38));
         }
 
         // Dragging the window by the empty sidebar area.
@@ -183,9 +211,16 @@ namespace RogueDemonMacros.UI
             g.Clear(Theme.Sidebar);
             using (var pen = new Pen(Theme.Border, 1)) g.DrawLine(pen, Width - 1, 0, Width - 1, Height);
 
-            // logo
-            float ls = Theme.Sf(112);
-            var lr = new RectangleF((Width - ls) / 2, Theme.Sf(24), ls, ls * logo.Height / logo.Width);
+            // logo, with a soft red glow behind it
+            float ls = Theme.Sf(100);
+            var lr = new RectangleF((Width - ls) / 2, Theme.Sf(22), ls, ls * logo.Height / logo.Width);
+            using (var glowPath = new GraphicsPath())
+            {
+                var gr = RectangleF.Inflate(lr, ls * 0.45f, ls * 0.45f);
+                glowPath.AddEllipse(gr);
+                using (var pgb = new PathGradientBrush(glowPath) { CenterColor = Gfx.Alpha(Theme.Red, 46), SurroundColors = new[] { Gfx.Alpha(Theme.Red, 0) } })
+                    g.FillEllipse(pgb, gr);
+            }
             g.DrawImage(logo, lr);
 
             // wordmark
@@ -207,29 +242,31 @@ namespace RogueDemonMacros.UI
             }
             Gfx.DrawSpaced(g, "MACROS", brandSub, Theme.Red, (Width - w2) / 2, y2, sp2);
 
-            // section label
-            float labelY = (Items.Count > 0 ? Items[0].Top : Theme.Sf(246)) - Theme.Sf(24);
-            Gfx.DrawSpaced(g, "CATEGORIES", labelFont, Theme.TextFaint, Theme.Sf(26), labelY, Theme.Sf(1.6f));
+            // section labels, each with a short red tick, and the line between the sections
+            foreach (var sec in sections)
+            {
+                using (var b = new SolidBrush(Theme.Red)) g.FillRectangle(b, Theme.Sf(26), sec.Value + Theme.Sf(4), Theme.Sf(8), Theme.Sf(2));
+                Gfx.DrawSpaced(g, sec.Key, labelFont, Theme.TextFaint, Theme.Sf(40), sec.Value, Theme.Sf(1.8f));
+            }
+            if (dividerY >= 0)
+                using (var lg = new LinearGradientBrush(new RectangleF(Theme.Sf(26), dividerY, Width - Theme.Sf(52), 1),
+                                                         Theme.BorderStrong, Gfx.Alpha(Theme.Border, 0), LinearGradientMode.Horizontal))
+                using (var pen = new Pen(lg, Theme.Sf(1)))
+                    g.DrawLine(pen, Theme.Sf(26), dividerY, Width - Theme.Sf(26), dividerY);
 
-            // installed runtimes
-            float ry = Height - Theme.Sf(84);
-            Gfx.DrawSpaced(g, "RUNS WITH", labelFont, Theme.TextFaint, Theme.Sf(26), ry, Theme.Sf(1.6f));
-            ry += Theme.Sf(22);
-            DrawRuntime(g, cfg.AhkV2, ry);   // every macro now runs on AutoHotkey v2
-
-            // App version, bottom-left corner.
-            Gfx.DrawSpaced(g, "VERSION " + AppConfig.AppVersion, labelFont, Gfx.Mix(Theme.TextFaint, Theme.Red, 0.35f),
-                           Theme.Sf(26), Height - Theme.Sf(30), Theme.Sf(1.6f));
-        }
-
-        private void DrawRuntime(Graphics g, RuntimeInfo rt, float y)
-        {
+            // status line at the very bottom: AutoHotkey (green = ready, amber = missing) · version
+            using (var pen = new Pen(Theme.Border, 1)) g.DrawLine(pen, Theme.Sf(24), Height - Theme.Sf(38), Width - Theme.Sf(24), Height - Theme.Sf(38));
+            float sy = Height - Theme.Sf(26);
+            var rt = cfg.AhkV2;
             float d = Theme.Sf(6);
             using (var b = new SolidBrush(rt.Found ? Theme.Green : Theme.Amber))
-                g.FillEllipse(b, Theme.Sf(27), y + Theme.Sf(5), d, d);
-            string text = rt.Found ? rt.Label + "  " + rt.Version : rt.Label + "  not found";
-            using (var b = new SolidBrush(rt.Found ? Theme.TextMuted : Theme.Amber))
-                g.DrawString(text, rtFont, b, Theme.Sf(40), y);
+                g.FillEllipse(b, Theme.Sf(27), sy + Theme.Sf(4), d, d);
+            string rtText = rt.Found ? "AutoHotkey " + rt.Version : "AutoHotkey v2 not found";
+            using (var b = new SolidBrush(rt.Found ? Theme.TextFaint : Theme.Amber))
+                g.DrawString(rtText, rtFont, b, Theme.Sf(39), sy - Theme.Sf(1));
+            string ver = "v" + AppConfig.AppVersion;
+            float vw = Gfx.MeasureSpaced(g, ver, labelFont, Theme.Sf(1.4f));
+            Gfx.DrawSpaced(g, ver, labelFont, Gfx.Mix(Theme.TextFaint, Theme.Red, 0.45f), Width - Theme.Sf(26) - vw, sy + Theme.Sf(1), Theme.Sf(1.4f));
         }
     }
 }

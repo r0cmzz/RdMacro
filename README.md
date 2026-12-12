@@ -1,4 +1,4 @@
-# Rogue Demon Macros · Version 0.02
+﻿# Rogue Demon Macros · Version 0.03
 
 One window that runs your Rogue Demon (Roblox) macros, with a real on/off switch for each.
 Version 0.01 is the first real release.
@@ -24,6 +24,12 @@ version is downloaded and installed, and the app restarts. Your own data is neve
 
 To publish an update: raise `AppVersion` in `src\Config\AppConfig.cs` (and `src\AssemblyInfo.cs`), rebuild, put the
 same number in `version.txt`, and push.
+
+## What's in 0.03
+
+- **New sidebar:** GAMEPLAY and OPTIMIZE sections with a divider, lighter rows, a glowing dot for what's running,
+  a full-width Update button and one status line (AutoHotkey + version) at the bottom.
+- First update delivered through the app's own Update button.
 
 ## What's in 0.02
 
