@@ -41,9 +41,9 @@ namespace RogueDemonMacros.Macros
             if (s.ContainsKey("ClickRate"))
             {
                 bool unlimited = s.ContainsKey("UnlimitedClickRate") && s["UnlimitedClickRate"] == "True";
-                hints.Add(new KeyHint("Rate", unlimited ? "Unlimited" : s["ClickRate"] + " (its own setting)"));
+                hints.Add(new KeyHint("Rate", unlimited ? "Unlimited" : s["ClickRate"]));
             }
-            hints.Add(new KeyHint("Its window", "Change hotkey, rate and mode"));
+            hints.Add(new KeyHint("Its window", "Hotkey, rate, mode"));
             return hints.ToArray();
         }
 
@@ -56,13 +56,8 @@ namespace RogueDemonMacros.Macros
 
         private static string FriendlyKey(string k)
         {
-            switch (k)
-            {
-                case "XButton1": return "Mouse 4";
-                case "XButton2": return "Mouse 5";
-                case "MButton": return "Middle mouse";
-                default: return k;
-            }
+            string token = InputBinding.FromKeysName(k);
+            return token == null ? k : InputBinding.DisplayName(token);
         }
 
         private static Dictionary<string, string> Read()

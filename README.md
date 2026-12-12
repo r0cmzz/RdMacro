@@ -59,12 +59,32 @@ touched. Every change in the copies is marked `[Rogue Demon Macros]`.
 
 ## Things worth knowing
 
-- **AutoClicker keys and rate** come from its own settings (`%LOCALAPPDATA%\fabi.me\ac.config`), shown on
-  the card (right now: hold Mouse 5). The app only reads that file.
+- **AutoClicker rate** comes from its own settings (`%LOCALAPPDATA%\fabi.me\ac.config`), shown on the card.
+  Its hold button and click button can be changed in Combat settings (below); everything else stays in its own window.
 - **brthnX2.ahk, found in the original (not changed):** in `^g::`, `suspended := true` sets a local
   variable, so after Ctrl+G and then opening/closing chat it un-suspends itself. The new F4 key does
   track this correctly.
 - `D:\Breathing Helper\` is a separate, newer GUI version of V2 and was not used.
+
+## Combat settings (custom buttons)
+
+The **gear icon** at the top right of the Combat page opens Combat settings. Every combat macro has its own two buttons:
+
+| Macro | Button you press | What the macro sends |
+|---|---|---|
+| Original Macro V1 | Tap button (default Left Click) | Burst sends (default Left Click) |
+| AutoClicker | Hold button (default Mouse 5) | Clicks with (default Left Click; left / right / middle only) |
+| M2 AutoClicker | Hold button (default Mouse 4) | Sends (default Right Click) |
+
+- Click a button, then press the mouse button (left, right, middle, Mouse 4, Mouse 5), scroll, or key you want. Esc cancels.
+  Scrolling can be sent, but it can't be a hold/tap button (it has no "held" state). F4 / F6 are kept for pause / quit.
+- Changes are saved right away and are real: the scripts get them as `/trigger=` `/output=` when they start, and the
+  AutoClicker's own settings file is updated. A macro that is running is restarted so it uses the new button.
+- **Reset to default** puts one macro back to its original buttons. Changing one macro never changes another.
+- Saved in `RogueDemonMacros.ini` under `[CombatControls]` (AutoClicker: in its own `ac.config`). A missing or broken value
+  falls back to the original button, and the app tells you.
+- Breathing macros, Fast Flags and Performance are not affected.
+
 ## Settings
 
 `RogueDemonMacros.ini` (made on first start). Leave a path blank to find it automatically:

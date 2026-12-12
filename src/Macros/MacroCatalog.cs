@@ -18,32 +18,24 @@ namespace RogueDemonMacros.Macros
             // ---------------- M1 ----------------
             var m1v1 = new MacroDefinition
             {
-                Id = "m1-v1", CategoryId = "m1", Version = 1,
+                Id = "m1-v1", CategoryId = "combat", ExclusiveGroup = "m1", Version = 1,
+                OutsideConflicts = new[] { "Macro m1.ahk", "SpeedAutoClicker.exe" },
                 Name = "Original Macro V1",
                 Description = "Your AutoHotkey v1 clicker. Pressing the left mouse button in Roblox fires " +
                               "120 clicks per second. A long press stops it until you lift your finger.",
-                Kind = MacroKind.AutoHotkeyV2, Folder = "m1-v1", FileName = "Macro m1.ahk", Arguments = "/on",
-                Controls = new[]
-                {
-                    new KeyHint("Quick tap", "Burst of 10 fast clicks in Roblox"),
-                    new KeyHint("Long press", "Untouched: skills charge normally"),
-                    new KeyHint("F4", "Pause / resume (starts armed)"),
-                    new KeyHint("F6", "Quit (switch turns off)"),
-                },
-                Runtime = cfg.AhkV2,
+                Kind = MacroKind.AutoHotkeyV2, Folder = "m1-v1", FileName = "Macro m1.ahk",
+                Runtime = cfg.AhkV2,   // Arguments and Controls: ApplyCombatControls (below)
             };
 
-            string clickerKey = SpeedClickerSettings.HotkeyName();
             var m1v2 = new MacroDefinition
             {
-                Id = "m1-v2", CategoryId = "m1", Version = 2,
+                Id = "m1-v2", CategoryId = "combat", ExclusiveGroup = "m1", Version = 2,
+                OutsideConflicts = new[] { "Macro m1.ahk", "SpeedAutoClicker.exe" },
                 Name = "AutoClicker",
                 Tag = "AUTOCLICKER", NavLabel = "CLICKER", ShowNumber = false, StartHidden = true,
                 Description = "Speed AutoClicker 1.6.2 with your saved settings, running in the background " +
                               "(its window stays hidden). The window button opens its settings.",
                 Kind = MacroKind.NativeExe, Folder = "m1-v2", FileName = "SpeedAutoClicker.exe",
-                Controls = SpeedClickerSettings.ReadControls(),
-                GlobalHotkeys = clickerKey == null ? new string[0] : new[] { clickerKey },
                 HasWindow = true,
                 Runtime = new RuntimeInfo { Label = "Windows app", Version = "1.6.2" },
             };
@@ -89,14 +81,27 @@ namespace RogueDemonMacros.Macros
                 Runtime = cfg.AhkV2,
             };
 
+            // ---------------- M2 ----------------
+            var m2 = new MacroDefinition
+            {
+                Id = "m2-clicker", CategoryId = "combat", ExclusiveGroup = "m2", Version = 3,
+                OutsideConflicts = new[] { "M2 AutoClicker.ahk" },
+                Name = "M2 AutoClicker",
+                Tag = "AUTOCLICKER", NavLabel = "CLICKER", ShowNumber = false,
+                Description = "Hold the lower side mouse button (Mouse 4) in Roblox for fast right clicks.",
+                Kind = MacroKind.AutoHotkeyV2, Folder = "m2", FileName = "M2 AutoClicker.ahk",
+                Runtime = cfg.AhkV2,
+            };
+
+            foreach (var d in new[] { m1v1, m1v2, m2 }) ApplyCombatControls(d, cfg.Combat);
+
             return new List<MacroCategory>
             {
                 new MacroCategory
                 {
-                    Id = "m1", Title = "M1", Glyph = "m1",
-                    Subtitle = "Left-click macros. Both drive the mouse, so one version runs at a time.",
-                    Versions = new[] { m1v1, m1v2 },
-                    OutsideConflicts = new[] { "Macro m1.ahk", "SpeedAutoClicker.exe" },
+                    Id = "combat", Title = "Combat", Glyph = "combat",
+                    Subtitle = "Mouse macros. One M1 macro at a time; the M2 AutoClicker can run alongside it.",
+                    Versions = new[] { m1v1, m1v2, m2 },
                 },
                 new MacroCategory
                 {
@@ -106,6 +111,44 @@ namespace RogueDemonMacros.Macros
                     OutsideConflicts = new[] { "brthnX2.ahk", "auto-breathing.ahk", "BreathingHelper.ahk", "BreathingHelper.exe" },
                 },
             };
+        }
+
+        /// <summary>
+        /// Puts a combat macro's chosen buttons (Combat Controls) into what it runs with and what its card shows.
+        /// AutoHotkey macros get them as arguments; the AutoClicker reads its own settings file.
+        /// Call again after a binding changes; a running macro must be restarted to pick it up.
+        /// </summary>
+        public static void ApplyCombatControls(MacroDefinition def, CombatControls cc)
+        {
+            Func<string, string> name = key => InputBinding.DisplayName(cc.Get(def.Id, key));
+            switch (def.Id)
+            {
+                case "m1-v1":
+                    def.Arguments = "/on" + cc.ScriptArguments(def.Id);
+                    def.Controls = new[]
+                    {
+                        new KeyHint("Tap " + name("Trigger"), cc.Get(def.Id, "Output") == "LButton"
+                            ? "Burst of 10 fast clicks" : "Burst of 10 × " + name("Output")),
+                        new KeyHint("Long press", "Untouched (skills charge)"),
+                        new KeyHint("F4", "Pause / resume"),
+                        new KeyHint("F6", "Quit"),
+                    };
+                    break;
+                case "m1-v2":
+                    def.Controls = SpeedClickerSettings.ReadControls();
+                    string clickerKey = SpeedClickerSettings.HotkeyName();
+                    def.GlobalHotkeys = clickerKey == null ? new string[0] : new[] { clickerKey };
+                    break;
+                case "m2-clicker":
+                    def.Arguments = "/on" + cc.ScriptArguments(def.Id);
+                    def.Controls = new[]
+                    {
+                        new KeyHint("Hold " + name("Trigger"), name("Output") + " × 120/s"),
+                        new KeyHint("F4", "Pause / resume"),
+                        new KeyHint("F6", "Quit"),
+                    };
+                    break;
+            }
         }
     }
 }

@@ -30,6 +30,32 @@ namespace RogueDemonMacros.UI
                         g.DrawLine(pen, cx, body.Y, cx, body.Y + body.Height * 0.38f);
                         break;
                     }
+                    case "combat": // two crossed swords
+                    {
+                        g.DrawLine(pen, x + w * 0.16f, y + h * 0.16f, x + w * 0.76f, y + h * 0.76f);
+                        g.DrawLine(pen, x + w * 0.84f, y + h * 0.16f, x + w * 0.24f, y + h * 0.76f);
+                        g.DrawLine(pen, x + w * 0.58f, y + h * 0.84f, x + w * 0.84f, y + h * 0.58f);
+                        g.DrawLine(pen, x + w * 0.16f, y + h * 0.58f, x + w * 0.42f, y + h * 0.84f);
+                        g.DrawLine(pen, x + w * 0.76f, y + h * 0.76f, x + w * 0.9f, y + h * 0.9f);
+                        g.DrawLine(pen, x + w * 0.24f, y + h * 0.76f, x + w * 0.1f, y + h * 0.9f);
+                        break;
+                    }
+                    case "m2": // mouse with the right button lit
+                    {
+                        var body = new RectangleF(x + w * 0.24f, y + h * 0.08f, w * 0.52f, h * 0.84f);
+                        using (var p = Gfx.Round(body, w * 0.26f)) g.DrawPath(pen, p);
+                        using (var left = new GraphicsPath())
+                        {
+                            left.AddArc(body.X, body.Y, body.Width, body.Width, 270, 90);
+                            left.AddLine(body.Right, body.Y + body.Width / 2, body.Right, body.Y + body.Height * 0.38f);
+                            left.AddLine(body.Right, body.Y + body.Height * 0.38f, cx, body.Y + body.Height * 0.38f);
+                            left.AddLine(cx, body.Y + body.Height * 0.38f, cx, body.Y);
+                            left.CloseFigure();
+                            g.FillPath(brush, left);
+                        }
+                        g.DrawLine(pen, cx, body.Y, cx, body.Y + body.Height * 0.38f);
+                        break;
+                    }
                     case "breathing": // three wind strokes
                     {
                         DrawWind(g, pen, x + w * 0.08f, y + h * 0.28f, w * 0.62f, h * 0.16f, true);
@@ -103,6 +129,20 @@ namespace RogueDemonMacros.UI
                         g.DrawRectangle(pen, x + w * 0.12f, y + h * 0.2f, w * 0.76f, h * 0.6f);
                         g.DrawLine(pen, x + w * 0.12f, y + h * 0.36f, x + w * 0.88f, y + h * 0.36f);
                         break;
+                    case "settings": // gear: ring, centre hole, 8 teeth
+                    {
+                        float ro = w * 0.30f, ri = w * 0.12f, rt = w * 0.43f;
+                        g.DrawEllipse(pen, cx - ro, cy - ro, ro * 2, ro * 2);
+                        g.DrawEllipse(pen, cx - ri, cy - ri, ri * 2, ri * 2);
+                        using (var tooth = new Pen(c, stroke * 1.9f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                            for (int i = 0; i < 8; i++)
+                            {
+                                double a = Math.PI / 4 * i;
+                                float dx = (float)Math.Cos(a), dy = (float)Math.Sin(a);
+                                g.DrawLine(tooth, cx + dx * ro, cy + dy * ro, cx + dx * rt, cy + dy * rt);
+                            }
+                        break;
+                    }
                     case "close":
                         g.DrawLine(pen, x + w * 0.28f, y + h * 0.28f, x + w * 0.72f, y + h * 0.72f);
                         g.DrawLine(pen, x + w * 0.72f, y + h * 0.28f, x + w * 0.28f, y + h * 0.72f);

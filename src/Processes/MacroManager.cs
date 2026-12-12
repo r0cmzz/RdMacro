@@ -67,14 +67,20 @@ namespace RogueDemonMacros.Processes
             return runners.Values.FirstOrDefault(r => r.Def.CategoryId == categoryId && r.IsActive);
         }
 
+        /// <summary>Every running macro of a category (Combat can have M1 and M2 on together).</summary>
+        public List<MacroRunner> AllActiveIn(string categoryId)
+        {
+            return runners.Values.Where(r => r.Def.CategoryId == categoryId && r.IsActive).ToList();
+        }
+
         /// <summary>Works out what else must stop for this version to start.</summary>
         public StartPlan PlanStart(string id)
         {
             var plan = new StartPlan { Target = runners[id] };
             foreach (var r in runners.Values)
-                if (r != plan.Target && r.Def.CategoryId == plan.Target.Def.CategoryId && r.IsActive)
+                if (r != plan.Target && r.Def.Group == plan.Target.Def.Group && r.IsActive)
                     plan.WillStop.Add(r);
-            plan.Outside = FindOutsideCopies(CategoryOf(plan.Target));
+            plan.Outside = FindOutsideCopies(plan.Target.Def.OutsideConflicts ?? CategoryOf(plan.Target).OutsideConflicts);
             return plan;
         }
 
@@ -112,7 +118,7 @@ namespace RogueDemonMacros.Processes
             with = new List<MacroRunner>();
             foreach (var other in runners.Values)
             {
-                if (other == r || other.Def.CategoryId == r.Def.CategoryId || !other.IsActive) continue;
+                if (other == r || other.Def.Group == r.Def.Group || !other.IsActive) continue;
                 var shared = r.Def.GlobalHotkeys
                     .Where(k => other.Def.GlobalHotkeys.Any(o => string.Equals(o, k, StringComparison.OrdinalIgnoreCase)))
                     .ToList();
@@ -125,7 +131,7 @@ namespace RogueDemonMacros.Processes
 
         // ---------------- outside copies ----------------
 
-        public List<OutsideProcess> FindOutsideCopies(MacroCategory cat)
+        public List<OutsideProcess> FindOutsideCopies(string[] conflicts)
         {
             var mine = new HashSet<int>(runners.Values.Where(r => r.Pid != 0).Select(r => r.Pid));
             mine.Add(Process.GetCurrentProcess().Id);
@@ -144,7 +150,7 @@ namespace RogueDemonMacros.Processes
                             string name = (mo["Name"] as string) ?? "";
                             string cmd = (mo["CommandLine"] as string) ?? "";
                             bool isAhk = name.StartsWith("AutoHotkey", StringComparison.OrdinalIgnoreCase);
-                            foreach (string match in cat.OutsideConflicts)
+                            foreach (string match in conflicts)
                             {
                                 bool hit = match.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
                                     ? string.Equals(name, match, StringComparison.OrdinalIgnoreCase)

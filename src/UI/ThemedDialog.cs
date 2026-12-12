@@ -77,7 +77,10 @@ namespace RogueDemonMacros.UI
         public static void Tell(IWin32Window owner, string title, string message)
         {
             using (var d = new ThemedDialog(title, message, "OK", null, "warning"))
+            {
+                if (owner == null) { d.StartPosition = FormStartPosition.CenterScreen; d.ShowInTaskbar = true; d.Text = "RD Macros"; }
                 d.ShowDialog(owner);
+            }
         }
     }
 }

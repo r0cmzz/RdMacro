@@ -21,7 +21,7 @@ using RogueDemonMacros.UI;
 
 namespace RdmTests
 {
-    internal static class Harness
+    internal static partial class Harness
     {
         private static int passed, failed;
         private static string appDir, testDir;
@@ -37,7 +37,63 @@ namespace RdmTests
             if (args[0] == "--render") return RenderOffscreen(args[1], args[2]);
             if (args[0] == "--clicker") return ClickerStopTest(args[1]);
             if (args[0] == "--flags") return FlagTests.Run(args[1]);
+            if (args[0] == "--bindings") return BindingTests(args[1]);
             if (args[0] == "--perfui") return PerfUiTest(args[1]);
+            if (args[0] == "--screen")
+            {
+                // Real on-screen capture of one page (nothing is started).
+                Native.SetProcessDPIAware();
+                using (var probe = new Form()) Theme.Init(probe);
+                cfg = AppConfig.Load(args[1]);
+                manager = new MacroManager(cfg, MacroCatalog.Create(cfg), SynchronizationContext.Current);
+                var form = new MainForm(cfg, manager, LoadLogoForTest());
+                form.StartPosition = FormStartPosition.CenterScreen;
+                form.TopMost = true;
+                form.Show();
+                Pump(400);
+                Click(Find<NavItem>(form).First(n => n.Category.Id == args[2]));
+                Pump(900);
+                // Only this window (DrawToBitmap): no other programs or overlays end up in the picture.
+                using (var shot = new Bitmap(form.ClientSize.Width, form.ClientSize.Height))
+                {
+                    form.DrawToBitmap(shot, new Rectangle(Point.Empty, shot.Size));
+                    shot.Save(args[3]);
+                }
+                form.Close();
+                return 0;
+            }
+            if (args[0] == "--m2")
+            {
+                appDir = args[1]; cfg = AppConfig.Load(args[1]);
+                manager = new MacroManager(cfg, MacroCatalog.Create(cfg), SynchronizationContext.Current);
+                Run("M2 AutoClicker", delegate
+                {
+                    var r = manager.Get("m2-clicker");
+                    StartAndWait(r);
+                    CheckCommandLine(r, "AutoHotkey64.exe", "M2 AutoClicker.ahk", "/on" + cfg.Combat.ScriptArguments("m2-clicker"));
+                    string vars = AhkView(r.Pid, 65407, "enabled");
+                    Check(Regex.IsMatch(vars, @"(?m)^enabled\b[^\r\n]*:\s*1\s*$"), "enabled = 1 (on when started from the app)", Line(vars, "enabled"));
+                    string keys = AhkView(r.Pid, 65408, "XButton1");
+                    Check(keys.Contains("XButton1") && keys.Contains("~F4") && keys.Contains("~F6"), "hotkeys XButton1 (Mouse 4), ~F4, ~F6 registered");
+                    StopAndCheck(r);
+
+                    // Same Combat page, different groups: M2 runs alongside an M1 macro.
+                    var clicker = manager.Get("m1-v2"); var orig = manager.Get("m1-v1");
+                    Check(manager.Start(manager.PlanStart("m1-v2"), false) == null, "AutoClicker (M1) started"); WaitRunning(clicker);
+                    var plan = manager.PlanStart("m2-clicker");
+                    Check(plan.WillStop.Count == 0, "starting M2 stops nothing");
+                    manager.Start(plan, false); WaitRunning(r);
+                    Check(clicker.State == MacroState.Running && r.State == MacroState.Running, "AutoClicker + M2 run together");
+                    plan = manager.PlanStart("m1-v1");
+                    Check(plan.WillStop.Count == 1 && plan.WillStop[0] == clicker, "switching to Original Macro V1 stops only the AutoClicker");
+                    manager.Start(plan, false); WaitRunning(orig);
+                    Check(clicker.State == MacroState.Off && orig.State == MacroState.Running && r.State == MacroState.Running, "Original Macro V1 + M2 run together, AutoClicker off");
+                    Check(manager.AllActiveIn("combat").Count == 2, "Combat shows 2 running");
+                    manager.StopAll();
+                });
+                Console.WriteLine("PASSED " + passed + "   FAILED " + failed);
+                return failed == 0 ? 0 : 1;
+            }
             if (args[0] == "--m1") { appDir = args[1]; cfg = AppConfig.Load(args[1]); manager = new MacroManager(cfg, MacroCatalog.Create(cfg), SynchronizationContext.Current); Run("Original Macro V1 on AutoHotkey v2", TestM1V1); Console.WriteLine("PASSED " + passed + "   FAILED " + failed); return failed == 0 ? 0 : 1; }
             if (args[0].StartsWith("--") || !Directory.Exists(Path.Combine(args[0], "macros")))
             {
@@ -85,7 +141,7 @@ namespace RdmTests
         {
             var r = manager.Get("m1-v1");
             StartAndWait(r);
-            CheckCommandLine(r, "AutoHotkey64.exe", "Macro m1.ahk", "/on");
+            CheckCommandLine(r, "AutoHotkey64.exe", "Macro m1.ahk", "/on" + cfg.Combat.ScriptArguments("m1-v1"));
             string vars = AhkView(r.Pid, 65407, "enabled");
             Check(Regex.IsMatch(vars, @"(?m)^enabled\b[^\r\n]*:\s*1\s*$"), "enabled = 1 (armed by the app)", Line(vars, "enabled"));
             string keys = AhkView(r.Pid, 65408, "LButton");
@@ -365,7 +421,7 @@ namespace RdmTests
             var cards = Find<VersionCard>(form).ToDictionary(c => c.Runner.Def.Id);
             var nav = Find<NavItem>(form).ToDictionary(n => n.Category.Id);
 
-            Click(nav["m1"]); Pump(500);
+            Click(nav["combat"]); Pump(500);
             Snap(form, outDir, "01-m1-all-off");
             Click(cards["m1-v1"].Toggle); WaitRunning(manager.Get("m1-v1")); Pump(500);
             Check(cards["m1-v1"].Toggle.On && manager.Get("m1-v1").State == MacroState.Running, "UI: M1 V1 switch -> process running");
@@ -395,7 +451,7 @@ namespace RdmTests
             form.TopMost = false;
             Click(cards["breathing-v1"].Toggle); WaitRunning(manager.Get("breathing-v1")); Pump(300);
 
-            Click(nav["m1"]); Pump(400);
+            Click(nav["combat"]); Pump(400);
             Click(cards["m1-v1"].Toggle); WaitRunning(manager.Get("m1-v1"));
             Click(nav["breathing"]); Pump(400);
             Click(cards["breathing-v2"].Toggle); WaitRunning(manager.Get("breathing-v2")); Pump(500);

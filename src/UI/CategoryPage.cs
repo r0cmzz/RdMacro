@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using RogueDemonMacros.Macros;
 using RogueDemonMacros.Processes;
@@ -18,7 +19,7 @@ namespace RogueDemonMacros.UI
         private readonly Font subFont = Theme.Body(9.5f);
         private readonly Font activeLabel = Theme.BodySemi(7.25f);
         private readonly Font activeName = Theme.BodySemi(10f);
-        private MacroRunner running;
+        private List<MacroRunner> running = new List<MacroRunner>();
 
         public const int HeaderHeight = 100;
 
@@ -35,15 +36,32 @@ namespace RogueDemonMacros.UI
             }
         }
 
-        public void SetRunning(MacroRunner r) { running = r; Invalidate(new Rectangle(0, 0, Width, Theme.S(HeaderHeight))); }
+        /// <summary>Optional button at the top right of the header (Combat: "Combat controls").</summary>
+        public FlatButton HeaderButton { get; private set; }
+
+        private readonly ToolTip headerTip = new ToolTip();
+
+        /// <summary>Icon-only button (the tooltip says what it opens).</summary>
+        public FlatButton AddHeaderButton(string tooltip, string glyph)
+        {
+            HeaderButton = new FlatButton { Style = ButtonStyle.Ghost, Glyph = glyph, BackColor = Theme.Bg, AccessibleName = tooltip };
+            HeaderButton.Size = new Size(Theme.S(36), Theme.S(36));
+            headerTip.SetToolTip(HeaderButton, tooltip);
+            Controls.Add(HeaderButton);
+            PerformLayout();
+            return HeaderButton;
+        }
+
+        public void SetRunning(List<MacroRunner> rs) { running = rs ?? new List<MacroRunner>(); Invalidate(new Rectangle(0, 0, Width, Theme.S(HeaderHeight))); }
 
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
             int pad = Theme.S(36), gap = Theme.S(22), top = Theme.S(HeaderHeight);
+            if (HeaderButton != null) HeaderButton.Location = new Point(Width - pad - HeaderButton.Width, Theme.S(2));
             int n = Cards.Count;
             if (n == 0) return;
-            int w = (Width - pad * 2 - gap * (n - 1)) / n;
+            int w = (Width - pad * 2 - gap * (Math.Max(n, 2) - 1)) / Math.Max(n, 2);   // a single card stays half width
             int h = Height - top - Theme.S(58);   // bottom strip is where notices (toasts) appear
             for (int i = 0; i < n; i++) Cards[i].SetBounds(pad + i * (w + gap), top, w, h);
         }
@@ -70,15 +88,15 @@ namespace RogueDemonMacros.UI
 
             // What runs right now, top right.
             float rx = Width - pad;
-            string name = running == null ? "Nothing running" : running.Def.Name;
+            string name = running.Count == 0 ? "Nothing running" : string.Join("  +  ", running.Select(r => r.Def.Name).ToArray());
             var fmt = StringFormat.GenericTypographic;
             SizeF ns = g.MeasureString(name, activeName, 1000, fmt);
             float ly = Theme.Sf(40);
             float lw = Gfx.MeasureSpaced(g, "ACTIVE", activeLabel, Theme.Sf(1.6f));
             Gfx.DrawSpaced(g, "ACTIVE", activeLabel, Theme.TextFaint, rx - lw, ly, Theme.Sf(1.6f));
-            using (var b = new SolidBrush(running == null ? Theme.TextMuted : Theme.Text))
+            using (var b = new SolidBrush(running.Count == 0 ? Theme.TextMuted : Theme.Text))
                 g.DrawString(name, activeName, b, rx - ns.Width, ly + Theme.Sf(16), fmt);
-            if (running != null)
+            if (running.Count > 0)
             {
                 float d = Theme.Sf(7);
                 using (var b = new SolidBrush(Theme.Red))

@@ -17,7 +17,12 @@ namespace RogueDemonMacros.Macros
     public sealed class MacroDefinition
     {
         public string Id;              // "m1-v1"
-        public string CategoryId;      // "m1"
+        public string CategoryId;      // "combat"
+        /// <summary>Versions with the same group never run together (default: the category).</summary>
+        public string ExclusiveGroup;
+        public string Group { get { return ExclusiveGroup ?? CategoryId; } }
+        /// <summary>Copies of macros started outside the app that clash with this one (default: the category list).</summary>
+        public string[] OutsideConflicts;
         public int Version;            // 1 / 2
         public string Name;            // "Original M1 Macro"
         public string Description;

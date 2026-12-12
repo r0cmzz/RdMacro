@@ -111,7 +111,7 @@ namespace RogueDemonMacros.Processes
             catch (Win32Exception ex)
             {
                 return Fail(ex.NativeErrorCode == 740
-                    ? "Windows says it needs to run as administrator. Start Rogue Demon Macros as administrator, or turn that off for " + Def.FileName + "."
+                    ? "Windows says it needs to run as administrator. Start RD Macros as administrator, or turn that off for " + Def.FileName + "."
                     : "Windows couldn't start it: " + ex.Message);
             }
             catch (Exception ex)

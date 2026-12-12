@@ -117,7 +117,7 @@ namespace RogueDemonMacros.UI
         private readonly AppConfig cfg;
         public readonly List<NavItem> Items = new List<NavItem>();
         public readonly FlatButton StopAll = new FlatButton { Style = ButtonStyle.Outline, Glyph = "power", Text = "Stop all macros" };
-        private readonly Font brandFont = Theme.Display(17f);
+        private readonly Font brandFont = Theme.Display(24f);
         private readonly Font brandSub = Theme.BodySemi(8f);
         private readonly Font labelFont = Theme.BodySemi(7.25f);
         private readonly Font rtFont = Theme.Body(8f);
@@ -130,7 +130,7 @@ namespace RogueDemonMacros.UI
             this.logo = logo;
             BackColor = Theme.Sidebar;
             Width = Theme.S(272);
-            int y = Theme.S(232);
+            int y = Theme.S(246);
             foreach (var c in cats)
             {
                 var item = new NavItem(c) { Width = Width, Top = y };
@@ -174,9 +174,11 @@ namespace RogueDemonMacros.UI
 
             // wordmark
             float y = lr.Bottom + Theme.Sf(10);
-            float sp = Theme.Sf(2.2f);
-            float w1 = Gfx.MeasureSpaced(g, "ROGUE DEMON", brandFont, sp);
-            Gfx.DrawSpaced(g, "ROGUE DEMON", brandFont, Theme.Text, (Width - w1) / 2, y, sp);
+            // Same layout as before: the name big on top, "MACROS" small and red underneath
+            // with a short red line on each side.
+            float sp = Theme.Sf(4f);
+            float w1 = Gfx.MeasureSpaced(g, "RD", brandFont, sp);
+            Gfx.DrawSpaced(g, "RD", brandFont, Theme.Text, (Width - w1) / 2, y, sp);
             float sp2 = Theme.Sf(5f);
             float w2 = Gfx.MeasureSpaced(g, "MACROS", brandSub, sp2);
             float y2 = y + brandFont.GetHeight(g) + Theme.Sf(2);
@@ -190,7 +192,7 @@ namespace RogueDemonMacros.UI
             Gfx.DrawSpaced(g, "MACROS", brandSub, Theme.Red, (Width - w2) / 2, y2, sp2);
 
             // section label
-            float labelY = (Items.Count > 0 ? Items[0].Top : Theme.Sf(232)) - Theme.Sf(24);
+            float labelY = (Items.Count > 0 ? Items[0].Top : Theme.Sf(246)) - Theme.Sf(24);
             Gfx.DrawSpaced(g, "CATEGORIES", labelFont, Theme.TextFaint, Theme.Sf(26), labelY, Theme.Sf(1.6f));
 
             // installed runtimes

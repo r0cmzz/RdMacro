@@ -44,7 +44,7 @@ namespace RogueDemonMacros.UI
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Theme.Bg;
             var work = Screen.PrimaryScreen.WorkingArea;
-            ClientSize = new Size(Math.Min(Theme.S(1120), work.Width - 20), Math.Min(Theme.S(660), work.Height - 12));
+            ClientSize = new Size(Math.Min(Theme.S(1240), work.Width - 20), Math.Min(Theme.S(660), work.Height - 12));
             DoubleBuffered = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
@@ -67,6 +67,11 @@ namespace RogueDemonMacros.UI
                         else ShowToast(shown.Value ? c.Runner.Def.Name + " window shown. Press the button again to hide it."
                                                    : c.Runner.Def.Name + " is running in the background.", ToastKind.Info);
                     };
+                }
+                if (cat.Id == "combat")
+                {
+                    var combatCat = cat;
+                    page.AddHeaderButton("Combat settings", "settings").Click += delegate { ShowCombatControls(combatCat); };
                 }
                 pages.Add(page);
                 pageOf[cat] = page;
@@ -187,7 +192,7 @@ namespace RogueDemonMacros.UI
             {
                 string list = string.Join("\n", plan.Outside.Select(o => "•  " + o).ToArray());
                 stopOutside = ThemedDialog.Ask(this, "Another macro is already running",
-                    "This is open outside Rogue Demon Macros and uses the same keys:\n\n" + list +
+                    "This is open outside RD Macros and uses the same keys:\n\n" + list +
                     "\n\nRunning both would make them fight. Close it and turn on " + r.Def.Name + "?",
                     "Close it and continue", "Cancel");
                 if (!stopOutside) { ShowToast(r.Def.Name + " was not started.", ToastKind.Info); return; }
@@ -205,6 +210,52 @@ namespace RogueDemonMacros.UI
                           ToastKind.Success);
             else
                 ShowToast(r.Def.Name + " is on.", ToastKind.Success);
+        }
+
+        // ---------------- combat controls ----------------
+
+        private void ShowCombatControls(MacroCategory combat)
+        {
+            CombatControlsDialog.Show(this, cfg.Combat, combat.Versions, ChangeCombatControl);
+            // The dialog re-reads the AutoClicker's settings (it may have been changed in its own window).
+            foreach (var d in combat.Versions) MacroCatalog.ApplyCombatControls(d, cfg.Combat);
+            RefreshAll();
+        }
+
+        /// <summary>
+        /// Saves a combat binding and makes it real: a running macro is stopped first (the AutoClicker
+        /// writes its settings file when it closes, and scripts get their buttons when they start),
+        /// then the change is written, then it is started again with the new buttons.
+        /// </summary>
+        private string ChangeCombatControl(string macroId, Func<string> write, out bool restarted)
+        {
+            restarted = false;
+            var r = manager.Get(macroId);
+            bool wasOn = r.IsActive;
+            string err;
+            acting = true;
+            try
+            {
+                if (wasOn) r.Stop();
+                err = write();
+                MacroCatalog.ApplyCombatControls(r.Def, cfg.Combat);
+                if (wasOn)
+                {
+                    string startErr = r.Start();
+                    if (startErr == null) restarted = true;
+                    else if (err == null) err = "Saved, but " + r.Def.Name + " couldn't start again: " + startErr;
+                }
+            }
+            finally { acting = false; }
+            RefreshAll();
+            return err;
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (cfg.Combat.Problems.Count > 0)
+                ShowToast("Some saved combat controls couldn't be used, so the original buttons are used. Open Combat controls to set them again.", ToastKind.Error);
         }
 
         private void StopAll()
@@ -243,7 +294,7 @@ namespace RogueDemonMacros.UI
         {
             foreach (var page in pages)
             {
-                page.SetRunning(manager.ActiveIn(page.Category.Id));
+                page.SetRunning(manager.AllActiveIn(page.Category.Id));
                 foreach (var card in page.Cards)
                 {
                     List<MacroRunner> with;
@@ -254,7 +305,12 @@ namespace RogueDemonMacros.UI
                     card.Sync();
                 }
             }
-            foreach (var item in sidebar.Items) item.SetRunning(manager.ActiveIn(item.Category.Id));
+            foreach (var item in sidebar.Items)
+            {
+                if (item.Category.Versions.Length == 0) continue;   // Performance has its own status
+                var on = manager.AllActiveIn(item.Category.Id);
+                item.SetStatus(on.Count == 0 ? null : on.Count == 1 ? on[0].Def.NavText + " ON" : on.Count + " ON");
+            }
             sidebar.StopAll.Enabled = manager.All.Any(x => x.IsActive);
         }
 

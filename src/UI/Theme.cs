@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace RogueDemonMacros.UI
 {
-    /// <summary>Colors, fonts and sizes. Red/black/white come from the Rogue Demon logo.</summary>
+    /// <summary>Colors, fonts and sizes. Red/black/white come from the RD logo.</summary>
     public static class Theme
     {
         public static readonly Color Bg = Color.FromArgb(11, 11, 13);

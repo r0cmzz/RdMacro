@@ -53,8 +53,8 @@ namespace RogueDemonMacros.UI
             var fmt = StringFormat.GenericTypographic;
             using (var b = new SolidBrush(Theme.TextFaint))
             {
-                g.DrawString("Rogue Demon Macros", font, b, x, y, fmt);
-                x += g.MeasureString("Rogue Demon Macros", font, 1000, fmt).Width + Theme.Sf(10);
+                g.DrawString("RD Macros", font, b, x, y, fmt);
+                x += g.MeasureString("RD Macros", font, 1000, fmt).Width + Theme.Sf(10);
                 g.DrawString("/", font, b, x, y, fmt);
                 x += Theme.Sf(16);
             }

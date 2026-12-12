@@ -31,6 +31,7 @@ internal sealed class FakeRoblox : Form
     protected override void OnKeyUp(KeyEventArgs e) { Log("kup " + e.KeyCode); e.Handled = true; }
     protected override void OnMouseDown(MouseEventArgs e) { Log("mdown " + e.Button); }
     protected override void OnMouseUp(MouseEventArgs e) { Log("mup " + e.Button); }
+    protected override void OnMouseWheel(MouseEventArgs e) { Log(e.Delta > 0 ? "wheel up" : "wheel down"); }
 
     [STAThread]
     private static void Main(string[] args)

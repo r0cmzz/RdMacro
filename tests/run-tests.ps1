@@ -11,7 +11,7 @@ $refs = '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:Syst
 if ($LASTEXITCODE) { throw 'fake game build failed' }
 
 $src = Get-ChildItem (Join-Path $root 'src') -Recurse -Filter *.cs | ForEach-Object FullName
-& $csc /nologo /target:exe /main:RdmTests.Harness "/out:$bin\Tests.exe" "/resource:$root\obj\logo.png,RogueDemonMacros.logo.png" @refs $src (Join-Path $PSScriptRoot 'Tests.cs') (Join-Path $PSScriptRoot 'FlagTests.cs')
+& $csc /nologo /target:exe /main:RdmTests.Harness "/out:$bin\Tests.exe" "/resource:$root\obj\logo.png,RogueDemonMacros.logo.png" @refs $src (Join-Path $PSScriptRoot 'Tests.cs') (Join-Path $PSScriptRoot 'FlagTests.cs') (Join-Path $PSScriptRoot 'BindingTests.cs')
 if ($LASTEXITCODE) { throw 'test build failed' }
 if ($BuildOnly) { return }
 

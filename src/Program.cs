@@ -42,13 +42,24 @@ namespace RogueDemonMacros
                 SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
 
                 var cfg = AppConfig.Load(AppDomain.CurrentDomain.BaseDirectory);
+                if (!System.IO.Directory.Exists(cfg.MacrosDir))
+                {
+                    // Opened from inside a ZIP: Windows unpacks only the exe to a temp folder,
+                    // so the macros next to it are missing. Say so plainly instead of per-card errors.
+                    bool inZip = cfg.BaseDir.IndexOf(".zip", StringComparison.OrdinalIgnoreCase) >= 0;
+                    ThemedDialog.Tell(null, inZip ? "Extract the ZIP first" : "The macros folder is missing",
+                        inZip
+                            ? "RD Macros was opened from inside the ZIP file. Windows only unpacks the app itself that way, so the macros are missing.\n\nRight-click the ZIP → Extract All, then open " + System.IO.Path.GetFileName(Application.ExecutablePath) + " from the extracted folder."
+                            : "The \"macros\" folder should be next to " + System.IO.Path.GetFileName(Application.ExecutablePath) + ":\n" + cfg.MacrosDir + "\n\nKeep the whole app folder together (download it again if needed).");
+                    if (inZip) return;
+                }
                 var manager = new MacroManager(cfg, MacroCatalog.Create(cfg), SynchronizationContext.Current);
                 using (var logo = LoadLogo())
                     Application.Run(new MainForm(cfg, manager, logo));
             }
         }
 
-        /// <summary>The Rogue Demon logo is built into the exe; it is pre-scaled once for crisp drawing.</summary>
+        /// <summary>The app logo is built into the exe; it is pre-scaled once for crisp drawing.</summary>
         internal static Bitmap LoadLogo()
         {
             int size = Theme.S(132) * 2;

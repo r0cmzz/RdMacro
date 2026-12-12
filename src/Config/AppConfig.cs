@@ -24,8 +24,8 @@ namespace RogueDemonMacros.Config
     /// </summary>
     public sealed class AppConfig
     {
-        public const string AppTitle = "ROGUE DEMON MACROS";
-        public const string WindowTitle = "Rogue Demon Macros";
+        public const string AppTitle = "RD MACROS";
+        public const string WindowTitle = "RD Macros";
 
         public string BaseDir { get; private set; }
         public string MacrosDir { get; private set; }
@@ -33,6 +33,8 @@ namespace RogueDemonMacros.Config
         public RuntimeInfo AhkV1 { get; private set; }
         public RuntimeInfo AhkV2 { get; private set; }
         public string LastCategory { get; set; }
+        /// <summary>The buttons each combat macro uses (Combat Controls window).</summary>
+        public RogueDemonMacros.Macros.CombatControls Combat { get; private set; }
 
         public static AppConfig Load(string baseDir)
         {
@@ -44,6 +46,7 @@ namespace RogueDemonMacros.Config
             c.AhkV1 = c.FindAutoHotkey(1, c.Read("Paths", "AutoHotkeyV1", ""));
             c.AhkV2 = c.FindAutoHotkey(2, c.Read("Paths", "AutoHotkeyV2", ""));
             if (!File.Exists(c.IniPath)) c.WriteDefaults();
+            c.Combat = new RogueDemonMacros.Macros.CombatControls(c.IniPath, RogueDemonMacros.Macros.SpeedClickerSettings.ConfigPath);
             return c;
         }
 
@@ -70,7 +73,7 @@ namespace RogueDemonMacros.Config
             try
             {
                 File.WriteAllText(IniPath,
-                    "; Rogue Demon Macros settings. Leave a path blank to find it automatically.\r\n" +
+                    "; RD Macros settings. Leave a path blank to find it automatically.\r\n" +
                     "[Paths]\r\n" +
                     "; AutoHotkey v1.1 (runs M1 Version 1), e.g. C:\\Program Files\\AutoHotkey\\AutoHotkeyU64.exe\r\n" +
                     "AutoHotkeyV1=\r\n" +
