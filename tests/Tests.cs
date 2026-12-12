@@ -1,4 +1,4 @@
-// Test harness for Rogue Demon Macros. Built together with the app sources by run-tests.ps1.
+﻿// Test harness for Rogue Demon Macros. Built together with the app sources by run-tests.ps1.
 //   Tests.exe <appDir>                 process + macro tests
 //   Tests.exe --ui <appDir> <outDir>   drives the real window and saves screenshots
 //   Tests.exe --hold <appDir>          (internal) starts a macro and waits to be killed
@@ -38,6 +38,30 @@ namespace RdmTests
             if (args[0] == "--clicker") return ClickerStopTest(args[1]);
             if (args[0] == "--flags") return FlagTests.Run(args[1]);
             if (args[0] == "--bindings") return BindingTests(args[1]);
+            if (args[0] == "--fboost")
+            {
+                appDir = args[1]; cfg = AppConfig.Load(args[1]);
+                manager = new MacroManager(cfg, MacroCatalog.Create(cfg), SynchronizationContext.Current);
+                Run("Block", delegate
+                {
+                    var r = manager.Get("f-booster");
+                    Check(r.Def.CategoryId == "combat" && r.Def.Group == "block", "on the Combat page, own group (runs alongside M1 / M2)");
+                    StartAndWait(r);
+                    CheckCommandLine(r, "AutoHotkey64.exe", "Block.ahk", "/on" + cfg.Combat.ScriptArguments("f-booster"));
+                    string vars = AhkView(r.Pid, 65407, "enabled");
+                    Check(Regex.IsMatch(vars, @"(?m)^enabled\b[^\r\n]*:\s*1\s*$"), "enabled = 1 (armed by the app)", Line(vars, "enabled"));
+                    Check(Regex.IsMatch(vars, @"(?m)^trigger\b[^\r\n]*vk46"), "trigger = F (vk46)", Line(vars, "trigger"));
+                    string keys = AhkView(r.Pid, 65408, "vk46");
+                    Check(keys.Contains("~vk46") && keys.Contains("~F4") && keys.Contains("~F6") && keys.Contains("~/"), "hotkeys ~F, ~F4, ~F6, chat ~/ registered", keys);
+                    var m1 = manager.Get("m1-v1");
+                    manager.Start(manager.PlanStart("m1-v1"), false); WaitRunning(m1);
+                    Check(r.State == MacroState.Running && m1.State == MacroState.Running, "Block + Original Macro V1 run together");
+                    manager.StopAll();
+                    Check(r.State == MacroState.Off && m1.State == MacroState.Off, "both stopped");
+                });
+                Console.WriteLine("PASSED " + passed + "   FAILED " + failed);
+                return failed == 0 ? 0 : 1;
+            }
             if (args[0] == "--perfui") return PerfUiTest(args[1]);
             if (args[0] == "--screen")
             {

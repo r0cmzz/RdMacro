@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Xml;
@@ -32,7 +32,7 @@ namespace RogueDemonMacros.Macros
             {
                 string verb = mode == "Hold" ? "Hold " : (mode == "Toggle" ? "Tap " : "");
                 hints.Add(new KeyHint(verb + FriendlyKey(hotkey),
-                    button + " clicks" + (mode == "Hold" ? " while held" : (mode == "Toggle" ? " on / off" : ""))));
+                    button + " clicks" + (mode == "Toggle" ? " on / off" : "")));
             }
             else
             {
@@ -43,7 +43,7 @@ namespace RogueDemonMacros.Macros
                 bool unlimited = s.ContainsKey("UnlimitedClickRate") && s["UnlimitedClickRate"] == "True";
                 hints.Add(new KeyHint("Rate", unlimited ? "Unlimited" : s["ClickRate"]));
             }
-            hints.Add(new KeyHint("Its window", "Hotkey, rate, mode"));
+            hints.Add(new KeyHint("Its window", "Settings"));
             return hints.ToArray();
         }
 

@@ -20,7 +20,8 @@ namespace RogueDemonMacros.Macros
             {
                 Id = "m1-v1", CategoryId = "combat", ExclusiveGroup = "m1", Version = 1,
                 OutsideConflicts = new[] { "Macro m1.ahk", "SpeedAutoClicker.exe" },
-                Name = "Original Macro V1",
+                Name = "M1 V1 [Updated]",
+                Info = "Makes your M1 hit faster: every quick tap fires a burst of clicks.",
                 Description = "Your AutoHotkey v1 clicker. Pressing the left mouse button in Roblox fires " +
                               "120 clicks per second. A long press stops it until you lift your finger.",
                 Kind = MacroKind.AutoHotkeyV2, Folder = "m1-v1", FileName = "Macro m1.ahk",
@@ -45,6 +46,7 @@ namespace RogueDemonMacros.Macros
             {
                 Id = "breathing-v1", CategoryId = "breathing", Version = 1,
                 Name = "V1 [Manual]",
+                Info = "Fills the breathing bar with a single G press.",
                 Description = "Your AutoHotkey v2 breath macro. Pressing G in Roblox sends a fast " +
                               "17-tap burst, then holds G until you let go.",
                 Kind = MacroKind.AutoHotkeyV2, Folder = "breathing-v1", FileName = "brthnX2.ahk",
@@ -64,6 +66,7 @@ namespace RogueDemonMacros.Macros
             {
                 Id = "breathing-v2", CategoryId = "breathing", Version = 2,
                 Name = "V2 [Automatic]",
+                Info = "Breathes for you automatically, without slowing you down.",
                 Description = "Breathes by itself whenever it doesn't slow you down: standing, hitting and jumping. " +
                               "Never while you run, never past ~97%, and your keys are never blocked or delayed.",
                 Kind = MacroKind.AutoHotkeyV2, Folder = "breathing-v2", FileName = "auto-breathing.ahk", Arguments = "/on",
@@ -87,22 +90,36 @@ namespace RogueDemonMacros.Macros
             {
                 Id = "m2-clicker", CategoryId = "combat", ExclusiveGroup = "m2", Version = 3,
                 OutsideConflicts = new[] { "M2 AutoClicker.ahk" },
-                Name = "M2 AutoClicker",
-                Tag = "AUTOCLICKER", NavLabel = "CLICKER", ShowNumber = false,
+                Name = "M2",
+                Tag = "AUTOCLICKER", NavLabel = "M2", ShowNumber = false,
                 Description = "Hold the lower side mouse button (Mouse 4) in Roblox for fast right clicks.",
                 Kind = MacroKind.AutoHotkeyV2, Folder = "m2", FileName = "M2 AutoClicker.ahk",
                 Runtime = cfg.AhkV2,
             };
 
-            foreach (var d in new[] { m1v1, m1v2, m2 }) ApplyCombatControls(d, cfg.Combat);
+            // ---------------- F (block) ----------------
+            var fBoost = new MacroDefinition
+            {
+                Id = "f-booster", CategoryId = "combat", ExclusiveGroup = "block", Version = 4,
+                OutsideConflicts = new[] { "Block.ahk", "Block Macro.ahk", "F Booster.ahk" },
+                Name = "Block",
+                Tag = "BLOCK", NavLabel = "BLOCK", ShowNumber = false,
+                Description = "Like Original Macro V1, for the block key: a quick F tap sends a burst of fast F presses; " +
+                              "holding F blocks normally. Roblox only, never while chatting.",
+                Kind = MacroKind.AutoHotkeyV2, Folder = "block", FileName = "Block.ahk",
+                ReleaseKeysOnStop = new[] { 0x46 /* F */ },
+                Runtime = cfg.AhkV2,
+            };
+
+            foreach (var d in new[] { m1v1, m1v2, m2, fBoost }) ApplyCombatControls(d, cfg.Combat);
 
             return new List<MacroCategory>
             {
                 new MacroCategory
                 {
                     Id = "combat", Title = "Combat", Glyph = "combat",
-                    Subtitle = "Mouse macros. One M1 macro at a time; the M2 AutoClicker can run alongside it.",
-                    Versions = new[] { m1v1, m1v2, m2 },
+                    Subtitle = "Combat macros. One M1 macro at a time; M2 and Block can run alongside it.",
+                    Versions = new[] { m1v1, m1v2, m2, fBoost },
                 },
                 new MacroCategory
                 {
@@ -129,9 +146,9 @@ namespace RogueDemonMacros.Macros
                     def.Controls = new[]
                     {
                         new KeyHint("Tap " + name("Trigger"), cc.Get(def.Id, "Output") == "LButton"
-                            ? "Burst of 10 fast clicks" : "Burst of 10 × " + name("Output")),
-                        new KeyHint("Long press", "Untouched (skills charge)"),
-                        new KeyHint("F4", "Pause / resume"),
+                            ? "10-click burst" : "10 × " + name("Output")),
+                        new KeyHint("Long press", "Skills charge"),
+                        new KeyHint("F4", "Pause"),
                         new KeyHint("F6", "Quit"),
                     };
                     break;
@@ -139,16 +156,47 @@ namespace RogueDemonMacros.Macros
                     def.Controls = SpeedClickerSettings.ReadControls();
                     string clickerKey = SpeedClickerSettings.HotkeyName();
                     def.GlobalHotkeys = clickerKey == null ? new string[0] : new[] { clickerKey };
+                    def.Info = "Use it to escape combos: hold " + Plain(cc.Get(def.Id, "Trigger")) + " for rapid clicks.";
                     break;
-                case "m2-clicker":
+                case "f-booster":
+                    def.Info = "Makes your block faster: every quick " + InputBinding.DisplayName(cc.Get(def.Id, "Trigger")) +
+                               " tap sends a burst of blocks.";
                     def.Arguments = "/on" + cc.ScriptArguments(def.Id);
                     def.Controls = new[]
                     {
-                        new KeyHint("Hold " + name("Trigger"), name("Output") + " × 120/s"),
-                        new KeyHint("F4", "Pause / resume"),
+                        new KeyHint("Tap " + name("Trigger"), "10 × " + name("Output")),
+                        new KeyHint("Hold " + name("Trigger"), "Block held"),
+                        new KeyHint("F4", "Pause"),
                         new KeyHint("F6", "Quit"),
                     };
                     break;
+                case "m2-clicker":
+                    string m2Out = cc.Get(def.Id, "Output");
+                    def.Info = "Makes your M2 smoother: hold " + Plain(cc.Get(def.Id, "Trigger")) + " for fast " +
+                               (InputBinding.KindOf(m2Out) == InputKinds.MainButtons
+                                   ? InputBinding.DisplayName(m2Out).ToLowerInvariant() + "s."
+                                   : InputBinding.DisplayName(m2Out) + " presses.");
+                    def.Arguments = "/on" + cc.ScriptArguments(def.Id);
+                    def.Controls = new[]
+                    {
+                        new KeyHint("Hold " + name("Trigger"), InputBinding.KindOf(cc.Get(def.Id, "Output")) == InputKinds.MainButtons
+                            ? name("Output").Substring(0, 1) + name("Output").Substring(1).ToLowerInvariant() + "s"   // "Right clicks"
+                            : name("Output") + " spam"),
+                        new KeyHint("F4", "Pause"),
+                        new KeyHint("F6", "Quit"),
+                    };
+                    break;
+            }
+        }
+
+        /// <summary>A button name for the info line, saying where the side buttons are.</summary>
+        private static string Plain(string token)
+        {
+            switch (token)
+            {
+                case "XButton1": return "Mouse 4 (the back side button)";
+                case "XButton2": return "Mouse 5 (the front side button)";
+                default: return InputBinding.DisplayName(token);
             }
         }
     }

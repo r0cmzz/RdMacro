@@ -155,11 +155,25 @@ namespace RogueDemonMacros.UI
             float tagTextH = g.MeasureString("V", tagFont, 1000, StringFormat.GenericTypographic).Height;
             Gfx.DrawSpaced(g, tag, tagFont, Gfx.Mix(Theme.TextMuted, Color.White, a), tagRect.X + Theme.Sf(9), tagRect.Y + (tagRect.Height - tagTextH) / 2, Theme.Sf(1.4f));
 
-            // ---- name (no info line or description: kept clean on purpose) ----
+            // ---- name + one short info line (what the macro is for) ----
             float y = P + Theme.Sf(32);
-            using (var b = new SolidBrush(Theme.Text)) g.DrawString(def.Name, nameFont, b, P - Theme.Sf(2), y);
-            y += nameFont.GetHeight(g) + Theme.Sf(22);
             float textW = W - P * 2;
+            using (var b = new SolidBrush(Theme.Text)) g.DrawString(def.Name, nameFont, b, P - Theme.Sf(2), y);
+            y += nameFont.GetHeight(g) + Theme.Sf(4);
+            if (!string.IsNullOrEmpty(def.Info))
+            {
+                // Wraps to at most 3 lines; the faint version numeral stays behind it.
+                float maxH = descFont.GetHeight(g) * 3 + 2;
+                // On wide cards keep clear of the big faint number on the right.
+                float infoW = def.ShowNumber && textW > Theme.Sf(300) ? textW - Theme.Sf(130) : textW;
+                SizeF isz = g.MeasureString(def.Info, descFont, (int)infoW);
+                var ir = new RectangleF(P, y, infoW, Math.Min(isz.Height, maxH));
+                using (var b = new SolidBrush(Theme.TextMuted))
+                using (var f = new StringFormat { Trimming = StringTrimming.EllipsisWord })
+                    g.DrawString(def.Info, descFont, b, ir, f);
+                y += ir.Height + Theme.Sf(18);
+            }
+            else y += Theme.Sf(18);
 
             // ---- bottom area (measured first so the key list knows its room) ----
             float statusY = H - P - Theme.Sf(26);

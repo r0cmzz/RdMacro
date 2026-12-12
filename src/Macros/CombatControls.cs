@@ -220,6 +220,10 @@ namespace RogueDemonMacros.Macros
                               Help = "Hold it in Roblox for the fast clicks." },
             new BindingSlot { MacroId = "m2-clicker", Key = "Output", Label = "Sends", Default = "RButton", Allowed = InputKinds.Everything,
                               Help = "What it presses 120 times a second." },
+            new BindingSlot { MacroId = "f-booster", Key = "Trigger", Label = "Tap key", Default = "vk46", Allowed = InputKinds.AllButtons,
+                              Help = "Quick tap = burst. Long press (block held) is left alone." },
+            new BindingSlot { MacroId = "f-booster", Key = "Output", Label = "Burst sends", Default = "vk46", Allowed = InputKinds.Everything,
+                              Help = "What the 10-press burst presses." },
         };
 
         private readonly string iniPath;

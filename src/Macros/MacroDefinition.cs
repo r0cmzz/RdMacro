@@ -26,6 +26,8 @@ namespace RogueDemonMacros.Macros
         public int Version;            // 1 / 2
         public string Name;            // "Original M1 Macro"
         public string Description;
+        /// <summary>One short line under the name on the card: what the macro is for.</summary>
+        public string Info;
         public MacroKind Kind;
         public string Folder;          // sub folder of macros\
         public string FileName;        // script or exe inside Folder

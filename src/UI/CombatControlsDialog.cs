@@ -101,21 +101,31 @@ namespace RogueDemonMacros.UI
             BackColor = Theme.Surface;
             DoubleBuffered = true;
             KeyPreview = true;
-            Width = Theme.S(640);
+            // One column for up to 3 macros, two columns (side by side) beyond that so the
+            // window never gets taller than the screen.
+            int cols = macros.Count > 3 ? 2 : 1;
+            int colW = Theme.S(584), colGap = Theme.S(36);
+            Width = Theme.S(Pad) * 2 + colW * cols + colGap * (cols - 1);
+            int perCol = (macros.Count + cols - 1) / cols;
 
-            int y = Theme.S(104);
-            foreach (var def in macros)
+            int top = Theme.S(104), bottom = top;
+            int y = top;
+            for (int mi = 0; mi < macros.Count; mi++)
             {
+                var def = macros[mi];
+                int col = mi / perCol;
+                if (mi % perCol == 0) y = top;              // new column starts at the top
+                int left = Theme.S(Pad) + col * (colW + colGap), right = left + colW;
                 string id = def.Id;
                 int sy = y;
                 string name = def.Name.ToUpperInvariant();
                 painters.Add(g =>
                 {
-                    using (var pen = new Pen(Theme.Border, Theme.Sf(1))) g.DrawLine(pen, Theme.S(Pad), sy, Width - Theme.S(Pad), sy);
-                    Gfx.DrawSpaced(g, name, sectionFont, Theme.Red, Theme.S(Pad), sy + Theme.Sf(15), Theme.Sf(1.8f));
+                    using (var pen = new Pen(Theme.Border, Theme.Sf(1))) g.DrawLine(pen, left, sy, right, sy);
+                    Gfx.DrawSpaced(g, name, sectionFont, Theme.Red, left, sy + Theme.Sf(15), Theme.Sf(1.8f));
                 });
                 var reset = new FlatButton { Style = ButtonStyle.Ghost, Glyph = "reset", Text = "Reset to default", BackColor = Theme.Surface, Font = Theme.BodySemi(8.5f) };
-                reset.SetBounds(Width - Theme.S(Pad) - Theme.S(150) + Theme.S(8), sy + Theme.S(7), Theme.S(150), Theme.S(28));
+                reset.SetBounds(right - Theme.S(150) + Theme.S(8), sy + Theme.S(7), Theme.S(150), Theme.S(28));
                 reset.Click += delegate { ResetMacro(id); };
                 Controls.Add(reset);
                 resets[id] = reset;
@@ -129,21 +139,22 @@ namespace RogueDemonMacros.UI
                     string help = clickerMissing ? "Turn the AutoClicker on once so it creates its settings, then set this." : s.Help;
                     painters.Add(g =>
                     {
-                        using (var b = new SolidBrush(Theme.Text)) g.DrawString(s.Label, labelFont, b, Theme.S(Pad) - Theme.Sf(1), ry + Theme.Sf(6));
+                        using (var b = new SolidBrush(Theme.Text)) g.DrawString(s.Label, labelFont, b, left - Theme.Sf(1), ry + Theme.Sf(6));
                         using (var b = new SolidBrush(clickerMissing ? Theme.Amber : Theme.TextMuted))
-                            g.DrawString(help, helpFont, b, new RectangleF(Theme.S(Pad), ry + Theme.Sf(26), Width - Theme.S(Pad * 2 + ChipW + 16), Theme.Sf(20)),
+                            g.DrawString(help, helpFont, b, new RectangleF(left, ry + Theme.Sf(26), colW - Theme.S(ChipW + 16), Theme.Sf(20)),
                                          new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
                     });
                     var chip = new BindingChip(s) { Text = InputBinding.DisplayName(cc.Get(s.MacroId, s.Key)), Enabled = !clickerMissing };
-                    chip.SetBounds(Width - Theme.S(Pad) - Theme.S(ChipW), ry + Theme.S(7), Theme.S(ChipW), Theme.S(ChipH));
+                    chip.SetBounds(right - Theme.S(ChipW), ry + Theme.S(7), Theme.S(ChipW), Theme.S(ChipH));
                     chip.Requested += delegate { StartListening(chip); };
                     Controls.Add(chip);
                     chips.Add(chip);
                     y += Theme.S(RowH);
                 }
                 y += Theme.S(SectionGap);
+                bottom = Math.Max(bottom, y);
             }
-            y += Theme.S(4);
+            y = bottom + Theme.S(4);
             int statusY = y;
             painters.Add(g => DrawStatus(g, statusY));
             Height = y + Theme.S(32) + Theme.S(70);

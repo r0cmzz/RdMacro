@@ -200,6 +200,10 @@ namespace RogueDemonMacros.UI
             Gfx.DrawSpaced(g, "RUNS WITH", labelFont, Theme.TextFaint, Theme.Sf(26), ry, Theme.Sf(1.6f));
             ry += Theme.Sf(22);
             DrawRuntime(g, cfg.AhkV2, ry);   // every macro now runs on AutoHotkey v2
+
+            // App version, bottom-left corner.
+            Gfx.DrawSpaced(g, "VERSION " + AppConfig.AppVersion, labelFont, Gfx.Mix(Theme.TextFaint, Theme.Red, 0.35f),
+                           Theme.Sf(26), Height - Theme.Sf(30), Theme.Sf(1.6f));
         }
 
         private void DrawRuntime(Graphics g, RuntimeInfo rt, float y)

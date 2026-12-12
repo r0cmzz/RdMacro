@@ -1,15 +1,29 @@
-# Rogue Demon Macros
+# Rogue Demon Macros · Version 0.01
 
-One window that runs your four Roblox macros, with a real on/off switch for each.
+One window that runs your Rogue Demon (Roblox) macros, with a real on/off switch for each.
+Version 0.01 is the first real release.
 
-**Start it:** double-click `RogueDemonMacros.exe` in this folder.
+**Start it:** double-click `RogueDemonMacros.exe` in this folder. Needs AutoHotkey v2.
 
-| Category  | Version | What runs | Runs with |
-|-----------|---------|-----------|-----------|
-| M1        | V1 · Original Macro V1 | `macros\m1-v1\Macro m1.ahk` | AutoHotkey v1.1 |
-| M1        | AutoClicker (runs hidden in the background) | `macros\m1-v2\SpeedAutoClicker.exe` | itself (Speed AutoClicker 1.6.2) |
-| Breathing | V1 [Manual] | `macros\breathing-v1\brthnX2.ahk` | AutoHotkey v2 |
-| Breathing | V2 [Automatic] | `macros\breathing-v2\auto-breathing.ahk` (from D:\) | AutoHotkey v2 |
+| Category  | Macro | What it's for | What runs |
+|-----------|-------|---------------|-----------|
+| Combat    | M1 V1 [Updated] | Makes your M1 hit faster: every quick tap fires a burst of clicks | `macros\m1-v1\Macro m1.ahk` |
+| Combat    | AutoClicker | Escape combos: hold Mouse 5 (front side button) for rapid clicks | `macros\m1-v2\SpeedAutoClicker.exe` (runs hidden) |
+| Combat    | M2 | Makes your M2 smoother: hold Mouse 4 (back side button) for fast right clicks | `macros\m2\M2 AutoClicker.ahk` |
+| Combat    | Block | Makes your block faster: every quick F tap sends a burst of blocks | `macros\block\Block.ahk` |
+| Breathing | V1 [Manual] | Fills the breathing bar with a single G press | `macros\breathing-v1\brthnX2.ahk` |
+| Breathing | V2 [Automatic] | Breathes for you automatically, without slowing you down | `macros\breathing-v2\auto-breathing.ahk` |
+| Performance | Fast Flags | Roblox graphics flags (see below) | built into the app |
+
+## What's in 0.01
+
+- **Combat settings** (gear icon on the Combat page): every combat macro's buttons can be changed, saved
+  automatically, Reset to default per macro.
+- **M1 V1 [Updated]:** a hold is never broken by a burst, no press is lost, works only inside Roblox.
+- **Block:** new. Quick F tap = burst of F presses; holding F blocks normally; never while chatting.
+- **Breathing V2 [Automatic]:** rewritten from gameplay measurements: breathes by itself while standing,
+  hitting and jumping, never while running, never past ~97%, never blocks your keys.
+- An info line on every card saying what the macro is for.
 
 ## How it works
 
