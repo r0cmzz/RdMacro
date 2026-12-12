@@ -51,8 +51,26 @@ touched. Every change in the copies is marked `[Rogue Demon Macros]`.
     press is still rapid clicks, because that's how it tells a long press apart.
 - `brthnX2.ahk` (V1 [Manual]): added F4 (suspend / resume) and F6 (quit). Ctrl+G and Ctrl+Shift+G
   still work too.
-- `auto-breathing.ahk` (V2 [Automatic]): on/off moved from F6 to **F4**, F6 now quits (it still lets
-  go of G on exit), and it starts switched on when the app turns it on.
+- `auto-breathing.ahk` (V2 [Automatic]): **rewritten** as smart automatic breathing (see below).
+  F4 = on / off, F6 = quit, F7 = show the bar reading; it starts switched on when the app turns it on.
+
+### Breathing V2 [Automatic]: how it works
+
+Built from frame-by-frame measurements of real gameplay. In the game, breathing (G) is only free
+(no slowdown) while you **stand still, hit (M1) or jump**; breathing while running on the ground makes
+you heavy and cancels the sprint. So V2 breathes by itself at exactly those moments:
+
+| Moment | When | What it does |
+|---|---|---|
+| Standing | no W/A/S/D for 0.25 s, bar below 85% | holds G, lets go at 94% (bar coasts to ~97%); any move key lets go of G instantly |
+| Hitting | M1, bar below 85% | holds G while you fight (0.5 s after each click) |
+| Jumping | Space, bar at 40% or lower | 17 quick G taps (like V1) then G in the air; lets go early so the bar keeps filling by itself (~35%) while you run |
+
+- After a jump / fight breath, holding W sprints again (double-tap W).
+- The bar never reaches 100% (that breaks the breath); no new breath starts while a tapped breath is still coasting.
+- It never blocks, delays or resends your keys; your own G works as normal.
+- F / skills 1-5 / chat: G up at once. If the bar isn't found on screen (window size changed), it does nothing; F7 shows the reading.
+- Settings (stop levels, thresholds, on/off per moment) are at the top of the script.
 - `SpeedAutoClicker.exe` (AutoClicker): unchanged. The app hides its window as soon as it opens, so it
   runs in the background; the window button on its card shows / hides it (for its settings).
   Turning it off happens in the background (about 0.1 s) and closes it normally, so its settings are saved.

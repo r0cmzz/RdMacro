@@ -1,389 +1,386 @@
 ﻿#Requires AutoHotkey v2.0
 #SingleInstance Force
 CoordMode("Pixel", "Screen")
+SendMode("Input")
+InstallKeybdHook()      ; so "is your finger on W/A/S/D" is always known
+InstallMouseHook()
 
 ; =====================================================================
-;  Smart Auto Breathing
+;  Breathing V2 [Automatic]  -  smart automatic breathing (2026-12-12)
 ;
-;  F4 = turn on / off,  F6 = quit   (Rogue Demon Macros: was F6 = on / off)
-;  F7 = show how full the script thinks the bar is (to check it reads it)
+;  F4 = on / off,  F6 = quit,  F7 = show the bar reading
 ;
-;  How the game works (measured frame by frame from your videos):
-;   - Holding G fills the breathing bar (white, bottom to top) at ~60%/s.
-;   - After letting go of G the bar still rises ~6% for a moment.
-;   - With G up, the bar drains slowly: ~16%/s.
-;   - If the bar gets FULL while G is still held, breathing BREAKS for ~3 s.
-;   - Q (dash) WORKS while G is held, and that's the boosted dash.
+;  The game lets you breathe WITHOUT slowing down only while you are
+;  standing still, hitting (M1) or jumping. Breathing while running on the
+;  ground makes you heavy and cancels the sprint. So the script breathes on
+;  its own at exactly those moments, and never while you run on the ground:
 ;
-;  Your manual rhythm (from your video, it repeats every ~2.5 s):
-;     W held (sprint) -> let go of W and press G in the SAME frame
-;     -> Q one frame later while G stays held -> keep G ~0.8 s
-;     -> let go of G and press W in the very next frame -> sprint again.
+;   STANDING  (no W/A/S/D for 0.25 s) and bar below 85%
+;             -> holds G, lets go at 94% (the bar coasts 1-4% -> ~97%).
+;                The moment you press W/A/S/D it lets go of G (same instant).
+;   HITTING   (M1) and bar below 85%
+;             -> holds G while you fight (0.5 s after each click), up to 94%.
+;   JUMPING   (Space) and bar at 40% or lower
+;             -> 17 quick G taps (V1 style), then G in the air. The taps make
+;                the bar keep rising ~35% BY ITSELF after G is let go, so it
+;                lets go early (57%) and the bar fills on while you run.
+;                Landing while moving: G up at once.
+;   After a jump or fight breath, if you hold W it sprints again (double-tap W).
 ;
-;  What the script does (copies that rhythm):
-;   - W down  -> lets go of G at once and sprints (one press is enough).
-;   - W up    -> holds G at once and breathes up to ~90%.
-;   - Q while holding W -> your dash combo, done for you: W up -> G ->
-;                Q one frame later -> G ~0.6 s -> W again. Just keep W held
-;                and tap Q. (Q while not sprinting: dash with G as it is.)
-;   - Bar reaches 82% -> lets go of G (it coasts ~6% to ~90%), never breaks.
-;   - Standing still: if the bar ever drops to 10%, breathes again.
-;   - M1      -> works WITH G held. In combat each click breathes: holding
-;                W -> W up, G 0.5 s, W again; not holding W -> up to ~90%.
-;   - F / skills 1-5 -> lets go of G first, then sends your key.
-;   - Space   -> lets go of G BEFORE the jump and keeps it up the whole
-;                time you're in the air (0.55 s). Breathes again after you land
-;                (unless you're holding W).
-;   - Chat (/) or Roblox not in front -> lets go of G and does nothing.
+;   It never reaches 100% (that breaks the breath).
+;   F / skills 1-5: G up at once. Chat (/) or Roblox not in front: nothing.
+;   It never blocks, delays or resends your keys: everything goes straight
+;   to the game. Your own G key works as normal.
+;
+;  Measured from your videos (30 fps): G held fills ~55%/s; after G up the
+;  bar coasts 1-4% (plain hold) or ~35% (after quick taps); breathing cancels
+;  the sprint (W² icon off); a jump is ~0.65 s in the air; the bar drains
+;  ~16%/s while you run. Reading the bar does not make the game stutter
+;  (checked frame by frame).
 ; =====================================================================
 
 ; ---------- Settings ----------
-ToggleKey    := "F4"    ; turns the script on/off   [Rogue Demon Macros: was F6]
-QuitKey      := "F6"    ; closes the script          [Rogue Demon Macros]
-CheckKey     := "F7"    ; shows the bar reading
-BreathKey    := "g"     ; the game's charge-breath key
-SprintKey    := "w"     ; the game sprints on a double-tap of this key
-AutoSprint   := true    ; true = one W press sprints (script does the double-tap)
-TapMs        := 35      ; gap between the taps the script sends for auto-sprint
-; Keys that need G let go first. Q and M1 are NOT here: they work with G held.
-ReleaseKeys  := ["f", "1", "2", "3", "4", "5"]
-FightKey     := "LButton"   ; M1: G stays held, and pressing it keeps you breathing
-GapMs        := 25      ; wait after letting go of G before sending your key
-ResumeDelay  := 250     ; after F / M1 / a skill, wait this long before breathing
-WGraceMs     := 30      ; after W goes up, wait this long before G (one frame)
-JumpKey      := "Space"
-AirMs        := 550     ; a jump is ~0.5 s in the air: NO G during that time
-DashKey      := "q"
-DashAfterGMs := 33      ; Q goes out this long after G (one frame, like you)
-DashBreathMs := 600     ; G stays held this long after the dash (you: 0.4-0.66 s)
-FightBreathMs := 500    ; M1 while holding W: breathe this long after each click
+ToggleKey     := "F4"
+QuitKey       := "F6"
+CheckKey      := "F7"
+BreathKey     := "g"
+JumpKey       := "Space"
+SprintKey     := "w"
+FightKey      := "LButton"
+MoveKeys      := ["w", "a", "s", "d"]
+StopKeys      := ["f", "1", "2", "3", "4", "5"]   ; G up at once when you press these
 
-BarStop      := 0.82    ; let go of G here; it coasts ~6% more to ~88-90% (never 100%!)
-BarResume    := 0.10    ; standing: breathe again if the bar drops to 10%
-MaxHoldMs    := 1400    ; safety: never hold G longer than this in one go
+; When to breathe
+StandOn       := true
+StandBelow    := 0.85    ; standing: start when the bar is below this
+StandDelayMs  := 250     ; standing = no W/A/S/D for this long
+FightOn       := true
+FightBelow    := 0.85    ; hitting: start when the bar is below this
+FightMs       := 500     ; keep breathing this long after each M1 click
+JumpOn        := true
+JumpBelow     := 0.40    ; jumping: start when the bar is at/below this (taps + coast)
+
+; Where to stop (the bar must never reach 100%)
+HoldTop       := 0.94    ; plain hold (standing / hitting): let go here, coasts to ~97%
+TargetLevel   := 0.92    ; jump: where the bar should end up after the tap coast
+TapBurst      := 17      ; jump: quick G taps first (V1). 0 = plain hold
+TapCoast      := 0.35    ; jump: how far the bar keeps rising after G up following the taps
+FillRate      := 0.55    ; bar per second while G is held (measured) - for the safety limit
+; Bar broke? lower HoldTop to 0.90 / TargetLevel to 0.88. Stops too low? raise them a little.
+
+; Timing
+StartDelayMs  := 50      ; jump -> G this long after Space (as in your video)
+LandMs        := 650     ; time in the air after a jump; then "landed"
+ResprintOn    := true    ; after a jump / fight breath, holding W -> double-tap W to sprint again
+TapMs         := 30      ; gap between the sprint double-tap presses
+TickMs        := 10      ; bar check during a breath
+IdleMs        := 100     ; "am I standing still with a low bar?" check
+QuietMs       := 300     ; after F / a skill, no breathing for this long
+CoastMs       := 800     ; after a jump breath with taps, the bar is still rising by itself:
+                         ; no other breath starts during this time (it would overfill)
 
 ; Where the bar is, as a fraction of the Roblox window's inside area.
-; Measured on your screen (window 1920x974 under the title bar):
-; x = 29, top y = 383, bottom y = 745.
-BarX         := 0.0151
-BarTop       := 0.3583
-BarBottom    := 0.7300
-BarInset     := 6       ; pixels to stay inside the bar's rounded ends
+; Measured from your video (game 1920x1072): inside x = 26, top y = 401, bottom y = 751.
+BarX          := 0.0135
+BarTop        := 0.3741
+BarBottom     := 0.7006
+BarInset      := 2
 
-RobloxWin    := "ahk_exe RobloxPlayerBeta.exe"
+RobloxWin     := "ahk_exe RobloxPlayerBeta.exe"
 ; ------------------------------
 
 global enabled := false
 global chatOpen := false
-global sprinting := false
-global topUp := false     ; true = breathe up to the top (~90%) now
-global pauseUntil := 0    ; no breathing before this time
-global holdStart := 0
-global dashCycle := false ; true = the Q dash combo is running
-global dashEnd := 0
-global down := Map()      ; which of our keys are held right now
+global mode := ""             ; "" / "stand" / "fight" / "jump"  (what the current breath is for)
+global stopAt := 0.94         ; let go of G at this bar level (current breath)
+global holdUntil := 0         ; safety: never hold G past this
+global landAt := 0            ; when the current jump lands
+global fightUntil := 0        ; fight breath lasts until this
+global lastMoveAt := 0        ; last time a move key was held
+global quietUntil := 0        ; no breathing before this (after F / skills)
+global jumpDown := false      ; Space is held (ignore key-repeat)
+global tapped := false        ; the current breath started with quick taps (the bar will coast)
+global warnedAt := 0
 
-; [Rogue Demon Macros] ~ (was $) lets F4 / F6 also reach the other macros, so one
-; press pauses / quits all of them together.
-Hotkey("~" ToggleKey, ToggleBreath)
-Hotkey("~" QuitKey, (*) => ExitApp())   ; OnExit below still lets go of G
+Hotkey("~" ToggleKey, Toggle)
+Hotkey("~" QuitKey, (*) => ExitApp())
 Hotkey("$" CheckKey, ShowBar)
 
-; Chat detection (keys still reach the game thanks to ~).
+; Chat: keys still reach the game (~).
 HotIf(InRoblox)
 Hotkey("~/", (*) => SetChat(true))
 Hotkey("~Enter", (*) => SetChat(false))
 Hotkey("~Escape", (*) => SetChat(false))
 
-; Key handling while playing (not while chatting).
+; Playing: everything is ~ (pass-through): the game gets your keys untouched.
 HotIf(Playing)
-for key in ReleaseKeys {
-    Hotkey("*" key, ReleaseKeyDown.Bind(key))
-    Hotkey("*" key " up", ReleaseKeyUp.Bind(key))
-}
-Hotkey("*" SprintKey, SprintDown)
-Hotkey("*" SprintKey " up", SprintUp)
-Hotkey("~*" FightKey, FightDown)   ; ~ = the click goes straight to the game
-Hotkey("*" DashKey, DashDown)
-Hotkey("*" DashKey " up", DashUp)
-Hotkey("*" JumpKey, JumpDown)
-Hotkey("*" JumpKey " up", JumpUp)
-; Your own G presses are swallowed so they can't overfill the bar.
-Hotkey("*" BreathKey, (*) => 0)
-Hotkey("*" BreathKey " up", (*) => 0)
+Hotkey("~*" JumpKey, OnJump)
+Hotkey("~*" JumpKey " up", OnJumpUp)
+Hotkey("~*" FightKey, OnHit)
+for key in MoveKeys
+    Hotkey("~*" key, OnMove)
+for key in StopKeys
+    Hotkey("~*" key, OnStopKey)
 HotIf()
 
-OnExit((*) => ReleaseG())
+OnExit((*) => EndBreath(false))
 
-; [Rogue Demon Macros] started from the app with /on = switched on right away
-; (same as pressing F4 once). F4 still turns it on / off in game.
+; Started from the app with /on = switched on right away.
 if (A_Args.Length && A_Args[1] = "/on")
-    ToggleBreath()
+    Toggle()
 
 InRoblox(*) => enabled && WinActive(RobloxWin)
 Playing(*)  => enabled && WinActive(RobloxWin) && !chatOpen
 
-ToggleBreath(*) {
-    global enabled, chatOpen, sprinting, topUp, pauseUntil
+Toggle(*) {
+    global enabled, chatOpen, lastMoveAt
     enabled := !enabled
     chatOpen := false
-    sprinting := GetKeyState(SprintKey, "P")
-    topUp := !sprinting
-    pauseUntil := 0
-    down.Clear()
+    lastMoveAt := A_TickCount
     if enabled {
-        SetTimer(Tick, 15)
+        SetTimer(IdleTick, IdleMs)
     } else {
-        SetTimer(Tick, 0)
-        ReleaseG()
-        UnstickKeys()
+        SetTimer(IdleTick, 0)
+        EndBreath(false)
     }
-    ShowTip(enabled ? "Smart Breathing: ON" : "Smart Breathing: OFF")
+    ShowTip(enabled ? "Breathing V2: ON (automatic)" : "Breathing V2: OFF")
 }
 
-; ---------- W: sprint <-> breathe ----------
-; W down: G up at once, then sprint (the script does the double-tap).
-SprintDown(*) {
-    global sprinting, topUp, dashCycle
-    if down.Get(SprintKey, false)      ; ignore Windows key-repeat
-        return
-    down[SprintKey] := true
-    dashCycle := false
-    sprinting := true
-    topUp := false
-    if ReleaseG()
-        Sleep(GapMs)                   ; let the game see G go up first
-    StartSprint()
+SetChat(state) {
+    global chatOpen
+    chatOpen := state
+    if state
+        EndBreath(false)
 }
 
-; W up: breathe at once (one frame later), up to ~90%.
-SprintUp(*) {
-    global sprinting, topUp, pauseUntil, dashCycle
-    down[SprintKey] := false
-    dashCycle := false                 ; you stopped: just keep breathing
-    Send("{Blind}{" SprintKey " up}")
-    sprinting := false
-    topUp := true
-    pauseUntil := A_TickCount + WGraceMs
-}
-
-; ---------- Q while sprinting: your dash combo, done for you ----------
-; You keep holding W and just tap Q. The script does what you do by hand:
-;   W up -> G -> Q one frame later -> G ~0.6 s -> G up -> W again (sprint).
-DashDown(*) {
-    global dashCycle, dashEnd, sprinting
-    if down.Get(DashKey, false)        ; ignore Windows key-repeat
-        return
-    down[DashKey] := true
-    if sprinting && down.Get(SprintKey, false) && !dashCycle && !BarAtLeast(BarStop) {
-        dashEnd := A_TickCount + DashAfterGMs + DashBreathMs
-        dashCycle := true
-        sprinting := false
-        Send("{Blind}{" SprintKey " up}")   ; stop sprinting in the game
-        HoldG()                             ; G in the same frame
-        Sleep(DashAfterGMs)                 ; one frame later...
-    }
-    Send("{Blind}{" DashKey " down}")       ; ...the dash, with G held
-    if !GetKeyState(DashKey, "P")             ; you let go meanwhile: no stuck Q
-        Send("{Blind}{" DashKey " up}")
-}
-
-DashUp(*) {
-    down[DashKey] := false
-    Send("{Blind}{" DashKey " up}")
-}
-
-; End of the dash breath: G up, then straight back to sprinting if you
-; are still holding W (like you do by hand: G up -> W next frame).
-EndDash() {
-    global dashCycle, sprinting, topUp
-    dashCycle := false
-    if down.Get(SprintKey, false) {
-        ReleaseG()
-        Sleep(GapMs)
-        sprinting := true
-        StartSprint()
-    } else {
-        topUp := true                       ; you stopped: keep breathing
-    }
-}
-
-; ---------- Space: no breathing in the air ----------
-JumpDown(*) {
-    global pauseUntil, topUp
-    if down.Get(JumpKey, false)        ; ignore Windows key-repeat
-        return
-    down[JumpKey] := true
-    if ReleaseG()
-        Sleep(GapMs)                   ; G up before the jump goes out
-    Send("{Blind}{" JumpKey " down}")
-    if !GetKeyState(JumpKey, "P")
-        Send("{Blind}{" JumpKey " up}")
-    pauseUntil := Max(pauseUntil, A_TickCount + AirMs)
-    if !sprinting
-        topUp := true                  ; after landing, breathe up to ~90%
-}
-
-JumpUp(*) {
-    down[JumpKey] := false
-    Send("{Blind}{" JumpKey " up}")
-}
-
-; ---------- M1: fight while breathing ----------
-; M1 works WITH G held. Each click keeps you breathing:
-;  - holding W (sprinting): W up -> G for 0.5 s after the click -> W again
-;    (more clicks keep it going, like a fight combo)
-;  - not holding W: breathe up to ~90%
-FightDown(*) {
-    global topUp, dashCycle, dashEnd, sprinting
+; ---------- Standing: checked every 100 ms (one pixel read when standing) ----------
+IdleTick() {
+    global lastMoveAt
     now := A_TickCount
-    if dashCycle {
-        dashEnd := Max(dashEnd, now + FightBreathMs)
+    if Moving() {
+        lastMoveAt := now
         return
     }
-    if sprinting && down.Get(SprintKey, false) {
-        if BarAtLeast(BarStop)
-            return                     ; bar already high: keep sprinting
-        dashEnd := now + FightBreathMs
-        dashCycle := true
-        sprinting := false
-        Send("{Blind}{" SprintKey " up}")
-        HoldG()
-    } else if !sprinting {
-        topUp := true
-    }
+    if (!StandOn || mode != "" || chatOpen || !WinActive(RobloxWin))
+        return
+    if (now - lastMoveAt < StandDelayMs || now < landAt || now < quietUntil || GetKeyState(BreathKey, "P"))
+        return
+    if !BarAtLeast(StandBelow)
+        StartBreath("stand", false, HoldTop)
 }
 
-; ---------- F / skills: G up first ----------
-ReleaseKeyDown(key, *) {
-    if down.Get(key, false)
-        return
-    down[key] := true
-    if ReleaseG()
-        Sleep(GapMs)
-    Send("{Blind}{" key " down}")
+; A move key pressed: a standing breath stops at once (you are about to run).
+OnMove(*) {
+    global lastMoveAt
+    lastMoveAt := A_TickCount
+    if (mode = "stand")
+        EndBreath(false)
 }
 
-ReleaseKeyUp(key, *) {
-    global pauseUntil
-    down[key] := false
-    Send("{Blind}{" key " up}")
-    pauseUntil := A_TickCount + ResumeDelay
+; ---------- Hitting ----------
+OnHit(*) {
+    global fightUntil, mode
+    if !FightOn
+        return
+    fightUntil := A_TickCount + FightMs
+    if (mode = "stand")
+        mode := "fight"                ; already breathing: keep going while you fight
+    else if (mode = "" && A_TickCount >= quietUntil && !BarAtLeast(FightBelow))
+        StartBreath("fight", false, HoldTop)
 }
 
-; ---------- Main loop (every 15 ms) ----------
-Tick() {
-    global topUp, pauseUntil
-    now := A_TickCount
-    UnstickKeys()
-    if dashCycle {
-        if !WinActive(RobloxWin) || chatOpen
-            || now >= dashEnd || BarAtLeast(BarStop) || now - holdStart > MaxHoldMs
-            EndDash()
-        else if !GetKeyState(BreathKey)
-            HoldG()
+; ---------- Jumping ----------
+OnJump(*) {
+    global jumpDown, landAt, mode
+    if jumpDown                        ; Windows key-repeat while Space is held
+        return
+    jumpDown := true
+    landAt := A_TickCount + LandMs
+    if !JumpOn
+        return
+    if (mode = "stand") {
+        mode := "jump"                 ; breathing while standing, then jump: keep breathing in the air
         return
     }
-    if !WinActive(RobloxWin) || chatOpen || sprinting || ReleaseKeyHeld() || now < pauseUntil {
-        ReleaseG()
+    if (mode != "" || A_TickCount < quietUntil)
+        return
+    if BarAtLeast(JumpBelow + 0.01)
+        return                         ; bar high enough: a normal jump
+    SetTimer(StartJumpBreath, -StartDelayMs)
+}
+
+OnJumpUp(*) {
+    global jumpDown
+    jumpDown := false
+}
+
+StartJumpBreath() {
+    StartBreath("jump", TapBurst > 0, Max(0.05, TargetLevel - (TapBurst > 0 ? TapCoast : 0.03)))
+}
+
+; ---------- One breath ----------
+StartBreath(why, taps, stopLevel) {
+    global mode, stopAt, holdUntil, tapped
+    if (mode != "" || !enabled || chatOpen || !WinActive(RobloxWin) || A_TickCount < quietUntil)
+        return
+    if !BarVisible() {
+        if (A_TickCount - warnedAt > 5000)
+            WarnNoBar()
         return
     }
-    if GetKeyState(BreathKey) {
-        ; Breathing: stop before the bar is full (it coasts ~4% more).
-        if BarAtLeast(BarStop) {
-            ReleaseG()
-            topUp := false
-        } else if (now - holdStart > MaxHoldMs) {
-            ReleaseG()                 ; bar not readable? take a break
-            topUp := false
-            pauseUntil := now + 300
+    if BarAtLeast(stopLevel)
+        return
+    mode := why
+    stopAt := stopLevel
+    tapped := taps
+    ; Safety limit: from an empty bar to the stop level at the measured rate, plus a little.
+    holdUntil := A_TickCount + Round(stopLevel / FillRate * 1000) + 150
+    if taps {
+        ; V1's G key: quick taps first (they make the bar keep rising after G up) ...
+        loop TapBurst {
+            if (mode != why || BarAtLeast(stopAt))
+                break
+            Send("{Blind}{" BreathKey " down}")
+            Sleep(1)
+            Send("{Blind}{" BreathKey " up}")
         }
-    } else if topUp || !BarAtLeast(BarResume) {
-        if BarAtLeast(BarStop)
-            topUp := false             ; already high enough
-        else
-            HoldG()
+        if (mode != why)
+            return                     ; stopped during the taps (F, skill, chat...)
+        if BarAtLeast(stopAt) {
+            EndBreath(true)            ; the taps already got it high enough
+            return
+        }
     }
+    ; ... G held. BreathTick lets go of it at the right moment.
+    Send("{Blind}{" BreathKey " down}")
+    SetTimer(BreathTick, TickMs)
 }
 
-ReleaseKeyHeld() {
-    for key in ReleaseKeys
-        if down.Get(key, false)
+BreathTick() {
+    if (mode = "") {
+        SetTimer(BreathTick, 0)
+        return
+    }
+    now := A_TickCount
+    if (!enabled || chatOpen || !WinActive(RobloxWin)) {
+        EndBreath(false)
+        return
+    }
+    if (BarAtLeast(stopAt) || now >= holdUntil) {
+        EndBreath(mode != "stand")     ; high enough (or safety limit)
+        return
+    }
+    switch mode {
+        case "stand":
+            if Moving() {
+                EndBreath(false)       ; you started moving
+                return
+            }
+        case "fight":
+            if (now >= fightUntil) {
+                EndBreath(true)        ; fight over (standing? the standing breath takes over)
+                return
+            }
+        case "jump":
+            if (now >= landAt && Moving()) {
+                EndBreath(true)        ; landed and moving: don't slow down
+                return
+            }
+    }
+    if !GetKeyState(BreathKey)         ; G got lost (e.g. you tapped G): hold it again
+        Send("{Blind}{" BreathKey " down}")
+}
+
+; Lets go of G. resprint = sprint again if you are holding W.
+EndBreath(resprint) {
+    global mode, tapped, quietUntil
+    if (mode = "")
+        return
+    mode := ""
+    SetTimer(BreathTick, 0)
+    if !GetKeyState(BreathKey, "P")    ; never let go of a G your finger is holding
+        Send("{Blind}{" BreathKey " up}")
+    if tapped                          ; the bar keeps rising by itself for a moment:
+        quietUntil := Max(quietUntil, A_TickCount + CoastMs)   ; no new breath on top of it
+    tapped := false
+    if (resprint && ResprintOn && GetKeyState(SprintKey, "P"))
+        SprintAgain()
+}
+
+; Breathing cancels the sprint in the game. Sprint = double-tap W, so:
+; W up -> W down -> W up -> W down (your finger stays on W the whole time).
+SprintAgain() {
+    Send("{Blind}{" SprintKey " up}")
+    Sleep(TapMs)
+    Send("{Blind}{" SprintKey " down}")
+    Sleep(TapMs)
+    Send("{Blind}{" SprintKey " up}")
+    Sleep(TapMs)
+    if GetKeyState(SprintKey, "P")     ; you let go meanwhile: leave W up
+        Send("{Blind}{" SprintKey " down}")
+}
+
+OnStopKey(*) {
+    global quietUntil
+    quietUntil := A_TickCount + QuietMs
+    EndBreath(false)
+}
+
+Moving() {
+    for key in MoveKeys
+        if GetKeyState(key, "P")
             return true
     return false
 }
 
 ; ---------- Reading the bar ----------
+BarPoint(level, &x, &y) {
+    WinGetClientPos(&cx, &cy, &cw, &ch, RobloxWin)
+    top := cy + ch * BarTop + BarInset
+    bot := cy + ch * BarBottom - BarInset
+    x := Round(cx + cw * BarX)
+    y := Round(bot - level * (bot - top))
+}
+
 ; Is the bar filled (white) at this level? 0 = bottom, 1 = top.
 BarAtLeast(level) {
     try {
-        WinGetClientPos(&cx, &cy, &cw, &ch, RobloxWin)
-        top := cy + ch * BarTop + BarInset
-        bot := cy + ch * BarBottom - BarInset
-        x := Round(cx + cw * BarX)
-        y := Round(bot - level * (bot - top))
-        c := PixelGetColor(x, y)
-        return ((c >> 16 & 0xFF) + (c >> 8 & 0xFF) + (c & 0xFF)) / 3 > 150
+        BarPoint(level, &x, &y)
+        return Bright(PixelGetColor(x, y)) > 150
     }
     return false
+}
+
+; The bar's inside is pure black (empty) or pure white (filled). Snow, walls and sky
+; are never that pure (they measure ~30-210). If it isn't pure, the bar isn't where we look.
+BarVisible() {
+    try {
+        BarPoint(1, &x, &yTop)
+        BarPoint(0, &x, &yBot)
+        t := Bright(PixelGetColor(x, yTop)), b := Bright(PixelGetColor(x, yBot))
+        return (t < 20 || t > 235) && (b < 20 || b > 235)
+    }
+    return false
+}
+
+Bright(c) => ((c >> 16 & 0xFF) + (c >> 8 & 0xFF) + (c & 0xFF)) / 3
+
+WarnNoBar() {
+    global warnedAt
+    warnedAt := A_TickCount
+    ShowTip("Breathing V2: can't see the breathing bar (press F7)")
 }
 
 ShowBar(*) {
+    if !BarVisible() {
+        ShowTip("Breathing bar: NOT FOUND where expected (window size changed?)")
+        return
+    }
     level := 0
-    loop 20 {
+    loop 20
         if BarAtLeast(A_Index / 20)
             level := A_Index * 5
-    }
     ShowTip("Breathing bar: about " level "%")
-}
-
-; ---------- Helpers ----------
-; Sends the sprint (double-tap W) but never leaves W stuck down: if you
-; let go of W while it's being sent, it ends with W up.
-StartSprint() {
-    if AutoSprint {
-        Send("{Blind}{" SprintKey " down}")
-        Sleep(TapMs)
-        Send("{Blind}{" SprintKey " up}")
-        Sleep(TapMs)
-    }
-    if GetKeyState(SprintKey, "P")
-        Send("{Blind}{" SprintKey " down}")
-}
-
-; Safety net: if the game thinks W / Q / Space is held but your finger is
-; not on it, let it go. This is what stops the character walking alone.
-UnstickKeys() {
-    global sprinting
-    for key in [SprintKey, DashKey, JumpKey] {
-        if GetKeyState(key) && !GetKeyState(key, "P") {
-            Send("{Blind}{" key " up}")
-            down[key] := false
-            if (key = SprintKey)
-                sprinting := false
-        }
-    }
-}
-SetChat(state) {
-    global chatOpen
-    chatOpen := state
-    if state
-        ReleaseG()
-}
-
-HoldG() {
-    global holdStart
-    Send("{Blind}{" BreathKey " down}")   ; {Blind}: never touches Shift (shift lock)
-    holdStart := A_TickCount
-}
-
-; Lets go of G. Returns true if G was actually held.
-ReleaseG() {
-    if GetKeyState(BreathKey) {
-        Send("{Blind}{" BreathKey " up}")
-        return true
-    }
-    return false
 }
 
 ShowTip(text) {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using RogueDemonMacros.Config;
 
@@ -64,17 +64,18 @@ namespace RogueDemonMacros.Macros
             {
                 Id = "breathing-v2", CategoryId = "breathing", Version = 2,
                 Name = "V2 [Automatic]",
-                Description = "Smart auto-breathing. Reads the breathing bar and holds G for you, " +
-                              "stopping near 82% so it never breaks, with the W sprint, Q dash and M1 fight rhythm.",
+                Description = "Breathes by itself whenever it doesn't slow you down: standing, hitting and jumping. " +
+                              "Never while you run, never past ~97%, and your keys are never blocked or delayed.",
                 Kind = MacroKind.AutoHotkeyV2, Folder = "breathing-v2", FileName = "auto-breathing.ahk", Arguments = "/on",
                 Controls = new[]
                 {
+                    new KeyHint("Standing", "Breathes up to ~97%"),
+                    new KeyHint("M1", "Breathes while you fight"),
+                    new KeyHint("Space", "Low bar: fills on the jump"),
+                    new KeyHint("Holding W", "Sprints again after"),
                     new KeyHint("F4", "Pause / resume (starts on)"),
                     new KeyHint("F6", "Quit (switch turns off)"),
                     new KeyHint("F7", "Show the bar reading"),
-                    new KeyHint("W", "Sprint, let go to breathe"),
-                    new KeyHint("W + Q", "Full dash combo"),
-                    new KeyHint("Space", "No G while in the air"),
                 },
                 GlobalHotkeys = new[] { "F7" },
                 ReleaseKeysOnStop = new[] { VK_G, VK_W, VK_Q, VK_SPACE },
