@@ -1,4 +1,4 @@
-# Rogue Demon Macros · Version 0.01
+# Rogue Demon Macros · Version 0.02
 
 One window that runs your Rogue Demon (Roblox) macros, with a real on/off switch for each.
 Version 0.01 is the first real release.
@@ -14,6 +14,21 @@ Version 0.01 is the first real release.
 | Breathing | V1 [Manual] | Fills the breathing bar with a single G press | `macros\breathing-v1\brthnX2.ahk` |
 | Breathing | V2 [Automatic] | Breathes for you automatically, without slowing you down | `macros\breathing-v2\auto-breathing.ahk` |
 | Performance | RnmFastFlag v.1 | The app's own Fast Flags for a smoother game (see below) | built into the app |
+
+## Updates
+
+The app updates itself from this GitHub repository. When it opens it reads `version.txt` here; if it's newer
+than the app, an **Update to x** button appears at the bottom left. One click: running macros stop, the new
+version is downloaded and installed, and the app restarts. Your own data is never replaced: `RogueDemonMacros.ini`
+(settings, combat buttons), `performance\` (FastFlag state) and backup folders.
+
+To publish an update: raise `AppVersion` in `src\Config\AppConfig.cs` (and `src\AssemblyInfo.cs`), rebuild, put the
+same number in `version.txt`, and push.
+
+## What's in 0.02
+
+- **Updates from GitHub** with one click (see above).
+- **FastFlag:** the Performance category is now FastFlag, with RnmFastFlag v.1 as the app's own (and only) Fast Flags.
 
 ## What's in 0.01
 

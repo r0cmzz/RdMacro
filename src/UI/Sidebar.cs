@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -117,6 +117,8 @@ namespace RogueDemonMacros.UI
         private readonly AppConfig cfg;
         public readonly List<NavItem> Items = new List<NavItem>();
         public readonly FlatButton StopAll = new FlatButton { Style = ButtonStyle.Outline, Glyph = "power", Text = "Stop all macros" };
+        /// <summary>Shown next to the version when GitHub has a newer one.</summary>
+        public readonly FlatButton UpdateButton = new FlatButton { Style = ButtonStyle.Primary, Glyph = "import", Visible = false };
         private readonly Font brandFont = Theme.Display(24f);
         private readonly Font brandSub = Theme.BodySemi(8f);
         private readonly Font labelFont = Theme.BodySemi(7.25f);
@@ -142,6 +144,18 @@ namespace RogueDemonMacros.UI
             }
             StopAll.Enabled = false;
             Controls.Add(StopAll);
+            UpdateButton.BackColor = Theme.Sidebar;
+            UpdateButton.Font = Theme.BodySemi(8.25f);
+            Controls.Add(UpdateButton);
+        }
+
+        /// <summary>Shows the "Update to x" button (null hides it).</summary>
+        public void ShowUpdate(string version)
+        {
+            UpdateButton.Text = version == null ? "" : "Update to " + version;
+            UpdateButton.Visible = version != null;
+            PerformLayout();
+            Invalidate();
         }
 
         protected override void OnLayout(LayoutEventArgs e)
@@ -149,6 +163,8 @@ namespace RogueDemonMacros.UI
             base.OnLayout(e);
             foreach (var i in Items) i.Width = Width;
             StopAll.SetBounds(Theme.S(24), Height - Theme.S(132), Width - Theme.S(48), Theme.S(38));
+            int uw = Theme.S(130);
+            UpdateButton.SetBounds(Width - Theme.S(24) - uw, Height - Theme.S(40), uw, Theme.S(28));
         }
 
         // Dragging the window by the empty sidebar area.

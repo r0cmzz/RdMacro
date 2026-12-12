@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Threading;
@@ -17,8 +18,15 @@ namespace RogueDemonMacros
         private static void Main()
         {
             bool first;
+            bool updated = Environment.GetCommandLineArgs().Any(a => string.Equals(a, "/updated", StringComparison.OrdinalIgnoreCase));
             using (var mutex = new Mutex(true, "RogueDemonMacros.SingleInstance", out first))
             {
+                if (!first && updated)
+                {
+                    // Started by the updater: the old version is closing. Wait for it (up to 20 s).
+                    try { first = mutex.WaitOne(20000); }
+                    catch (AbandonedMutexException) { first = true; }   // it closed without releasing: ours now
+                }
                 if (!first)
                 {
                     // Already open: bring that window up instead of starting a second app.
@@ -42,6 +50,7 @@ namespace RogueDemonMacros
                 SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
 
                 var cfg = AppConfig.Load(AppDomain.CurrentDomain.BaseDirectory);
+                try { Updater.CleanUp(cfg.BaseDir); } catch (Exception) { }   // the exe left by the last update
                 if (!System.IO.Directory.Exists(cfg.MacrosDir))
                 {
                     // Opened from inside a ZIP: Windows unpacks only the exe to a temp folder,
@@ -55,7 +64,11 @@ namespace RogueDemonMacros
                 }
                 var manager = new MacroManager(cfg, MacroCatalog.Create(cfg), SynchronizationContext.Current);
                 using (var logo = LoadLogo())
-                    Application.Run(new MainForm(cfg, manager, logo));
+                {
+                    var form = new MainForm(cfg, manager, logo);
+                    if (updated) form.Shown += delegate { form.Notice("Updated to version " + AppConfig.AppVersion + "."); };
+                    Application.Run(form);
+                }
             }
         }
 

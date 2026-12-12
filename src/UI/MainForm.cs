@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -251,9 +251,84 @@ namespace RogueDemonMacros.UI
             return err;
         }
 
+        // ---------------- updates from GitHub ----------------
+
+        private string availableUpdate;
+
+        /// <summary>Asks GitHub (in the background) whether a newer version exists; shows the button if so.</summary>
+        private void CheckForUpdate()
+        {
+            var ui = System.Threading.SynchronizationContext.Current;
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                string latest = null;
+                try { latest = Updater.LatestVersion(); } catch (Exception) { /* offline / GitHub down: try next time */ }
+                if (latest == null || !Updater.IsNewer(latest, AppConfig.AppVersion)) return;
+                ui.Post(delegate
+                {
+                    if (closing || IsDisposed) return;
+                    availableUpdate = latest;
+                    sidebar.ShowUpdate(latest);
+                    ShowToast("Update " + latest + " is available. Click \"Update to " + latest + "\" at the bottom left.", ToastKind.Info);
+                }, null);
+            });
+        }
+
+        private void RunUpdate()
+        {
+            if (availableUpdate == null) return;
+            if (!ThemedDialog.Ask(this, "Update to " + availableUpdate,
+                    "RD Macros " + AppConfig.AppVersion + " → " + availableUpdate + ", from GitHub (" + Updater.Repo + ").\n\n" +
+                    "Running macros are stopped, the new version is downloaded and installed, and the app restarts by itself.\n\n" +
+                    "Your settings stay: combat buttons, FastFlag and backups are not touched.",
+                    "Update now", "Later")) return;
+
+            sidebar.UpdateButton.Enabled = false;
+            sidebar.UpdateButton.Text = "Updating…";
+            Cursor = Cursors.WaitCursor;
+            acting = true;
+            try { manager.StopAll(); } finally { acting = false; }   // SpeedAutoClicker.exe can't be replaced while it runs
+            string appDir = cfg.BaseDir;
+            var ui = System.Threading.SynchronizationContext.Current;
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                string error = null, installed = null;
+                try
+                {
+                    string zip = Updater.Download();
+                    try { installed = Updater.Install(zip, appDir); }
+                    finally { try { File.Delete(zip); } catch (Exception) { } }
+                }
+                catch (Exception ex) { error = ex.Message; }
+                ui.Post(delegate
+                {
+                    Cursor = Cursors.Default;
+                    if (error != null)
+                    {
+                        sidebar.UpdateButton.Enabled = true;
+                        sidebar.ShowUpdate(availableUpdate);
+                        ThemedDialog.Tell(this, "The update didn't work", error + "\n\nYour app wasn't changed: keep using this version and try again later.");
+                        return;
+                    }
+                    // Start the new version; it waits for this one to close (single-instance lock).
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo(Path.Combine(appDir, Updater.ExeName), "/updated") { WorkingDirectory = appDir, UseShellExecute = false });
+                    }
+                    catch (Exception ex)
+                    {
+                        ThemedDialog.Tell(this, "Updated to " + installed, "The update is installed, but the app couldn't restart by itself (" + ex.Message + "). Open RD Macros again.");
+                    }
+                    Close();
+                }, null);
+            });
+        }
+
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            sidebar.UpdateButton.Click += delegate { RunUpdate(); };
+            CheckForUpdate();
             if (cfg.Combat.Problems.Count > 0)
                 ShowToast("Some saved combat controls couldn't be used, so the original buttons are used. Open Combat controls to set them again.", ToastKind.Error);
         }
@@ -313,6 +388,9 @@ namespace RogueDemonMacros.UI
             }
             sidebar.StopAll.Enabled = manager.All.Any(x => x.IsActive);
         }
+
+        /// <summary>A green notice at the bottom (for example "Updated to version 0.02.").</summary>
+        public void Notice(string text) { ShowToast(text, ToastKind.Success); }
 
         private void ShowToast(string text, ToastKind kind)
         {

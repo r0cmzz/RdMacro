@@ -38,6 +38,7 @@ namespace RdmTests
             if (args[0] == "--clicker") return ClickerStopTest(args[1]);
             if (args[0] == "--flags") return FlagTests.Run(args[1]);
             if (args[0] == "--bindings") return BindingTests(args[1]);
+            if (args[0] == "--updater") { Run("Updater: check, install, keep your data", UpdaterTest); Console.WriteLine("PASSED " + passed + "   FAILED " + failed); return failed == 0 ? 0 : 1; }
             if (args[0] == "--fboost")
             {
                 appDir = args[1]; cfg = AppConfig.Load(args[1]);
@@ -76,6 +77,7 @@ namespace RdmTests
                 form.Show();
                 Pump(400);
                 Click(Find<NavItem>(form).First(n => n.Category.Id == args[2]));
+                if (args.Length > 4 && args[4] == "update") Find<Sidebar>(form).First().ShowUpdate("0.03");   // show the update button
                 Pump(900);
                 // Only this window (DrawToBitmap): no other programs or overlays end up in the picture.
                 using (var shot = new Bitmap(form.ClientSize.Width, form.ClientSize.Height))

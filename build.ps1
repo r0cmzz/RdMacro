@@ -1,4 +1,4 @@
-# Builds RogueDemonMacros.exe with the C# compiler that ships with Windows (.NET Framework 4.x).
+﻿# Builds RogueDemonMacros.exe with the C# compiler that ships with Windows (.NET Framework 4.x).
 # Nothing to install. Run:  powershell -ExecutionPolicy Bypass -File build.ps1
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -54,7 +54,7 @@ $cscArgs = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', "/ou
     "/win32manifest:$(Join-Path $src 'app.manifest')",
     "/resource:$logoPng,RogueDemonMacros.logo.png",
     '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll',
-    '/r:System.Management.dll', '/r:System.Xml.dll', '/r:System.Web.Extensions.dll') + $files
+    '/r:System.Management.dll', '/r:System.Xml.dll', '/r:System.Web.Extensions.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll') + $files
 & $csc @cscArgs
 if ($LASTEXITCODE -ne 0) { throw "Build failed." }
 Write-Host "Built $out"
