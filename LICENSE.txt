@@ -1,0 +1,21 @@
+RD Macros
+Copyright (c) 2026 rnm (github.com/r0cmzz). All rights reserved.
+
+This software and its source code are the work and property of rnm.
+
+You MAY:
+  - download and use RD Macros for your own personal use, free of charge.
+
+You MAY NOT, without written permission from rnm:
+  - republish, redistribute, mirror or re-upload this software or its
+    source code, in whole or in part, anywhere;
+  - sell it, or include it in anything you sell or profit from;
+  - present it as your own work, or remove or change this notice or the
+    author's name;
+  - publish a modified version.
+
+The official version of RD Macros is the one published by rnm at
+github.com/r0cmzz/RdMacro-dist. Any copy from anywhere else is not official.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. THE AUTHOR
+IS NOT LIABLE FOR ANY CLAIM, DAMAGE OR OTHER LIABILITY ARISING FROM ITS USE.

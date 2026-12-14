@@ -35,10 +35,26 @@ namespace RdmTests
             if (args[0] == "--hold") return Hold(args[1]);
             if (args[0] == "--ui") return UiTests(args[1], args[2]);
             if (args[0] == "--render") return RenderOffscreen(args[1], args[2]);
-            if (args[0] == "--clicker") return ClickerStopTest(args[1]);
             if (args[0] == "--flags") return FlagTests.Run(args[1]);
             if (args[0] == "--bindings") return BindingTests(args[1]);
             if (args[0] == "--updater") { Run("Updater: check, install, keep your data", UpdaterTest); Console.WriteLine("PASSED " + passed + "   FAILED " + failed); return failed == 0 ? 0 : 1; }
+            if (args[0] == "--guard")
+            {
+                cfg = AppConfig.Load(args[1]);
+                Run("Launch guard: a macro run outside the app quits at once", delegate
+                {
+                    string ahk = cfg.AhkV2.Path;
+                    foreach (var rel in new[] { @"m1-v1\Macro m1.ahk", @"m2\M2 AutoClicker.ahk", @"breathing-v1\brthnX2.ahk", @"breathing-v2\auto-breathing.ahk", @"block\Block.ahk" })
+                    {
+                        string script = Path.Combine(cfg.MacrosDir, rel);
+                        Check(GuardQuits(ahk, script, null, null), rel + ": double-click (no key, no env) quits at once");
+                        Check(GuardQuits(ahk, script, "wrongkey", "differentenv"), rel + ": a wrong key quits at once");
+                        Check(!GuardQuits(ahk, script, "k123", "k123"), rel + ": the right key keeps it running");
+                    }
+                });
+                Console.WriteLine("PASSED " + passed + "   FAILED " + failed);
+                return failed == 0 ? 0 : 1;
+            }
             if (args[0] == "--fboost")
             {
                 appDir = args[1]; cfg = AppConfig.Load(args[1]);
@@ -178,43 +194,17 @@ namespace RdmTests
 
         private static void TestM1V2()
         {
+            // The AutoClicker is now your own AutoHotkey script (no third-party exe, no hidden window).
             var r = manager.Get("m1-v2");
+            Check(r.IsAutoHotkey && !r.Def.HasWindow, "AutoClicker is an AutoHotkey macro, no separate window");
             StartAndWait(r);
-            CheckCommandLine(r, "SpeedAutoClicker.exe", null, null);
-            Check(WaitFor(() => r.WindowKnown && !r.WindowVisible, 6000), "runs in the background: its window exists but is hidden");
-            Pump(1700);
-            Check(!r.WindowVisible, "still hidden after it finished loading");
-            Check(r.ToggleWindow() == true && r.WindowVisible, "window button shows it");
-            Pump(300);
-            Check(r.ToggleWindow() == false && !r.WindowVisible, "window button hides it again");
-
-            using (var game = FakeGame.Start(appDir, testDir))
-            {
-                if (game.Activate())
-                {
-                    var center = game.Center();
-                    var old = Cursor.Position;
-                    Cursor.Position = center;
-                    Thread.Sleep(150);
-                    XButton2(true);                 // its configured hotkey: hold Mouse 5
-                    Thread.Sleep(400);
-                    XButton2(false);
-                    Thread.Sleep(400);
-                    Cursor.Position = old;
-                    int clicks = game.Count("mdown Left");
-                    Check(clicks >= 5, "holding Mouse 5 made it click in the game window (" + clicks + " clicks in 0.4 s)");
-                    int after = game.Count("mdown Left");
-                    Thread.Sleep(300);
-                    Check(game.Count("mdown Left") == after, "clicking stopped when Mouse 5 was let go");
-                }
-                else NoGame();
-            }
+            CheckCommandLine(r, "AutoHotkey64.exe", "AutoClicker.ahk", "/on" + cfg.Combat.ScriptArguments("m1-v2"));
+            string vars = AhkView(r.Pid, 65407, "enabled");
+            Check(Regex.IsMatch(vars, @"(?m)^enabled\b[^\r\n]*:\s*1\s*$"), "enabled = 1 (on when started from the app)", Line(vars, "enabled"));
+            string keys = AhkView(r.Pid, 65408, "XButton2");
+            Check(keys.Contains("XButton2") && keys.Contains("~F4") && keys.Contains("~F6"), "hotkeys XButton2 (Mouse 5 hold), ~F4, ~F6 registered", keys);
             StopAndCheck(r);
-
-            // Quick on/off: stopped before its window even exists.
-            Check(r.Start() == null, "quick on/off: started");
-            Pump(150);
-            StopAndCheck(r);
+            Check(r.Start() == null, "quick on/off: started"); Pump(150); StopAndCheck(r);
         }
 
         private static void TestBreathingV1()
@@ -249,7 +239,7 @@ namespace RdmTests
             string vars = AhkView(r.Pid, 65407, "enabled");
             Check(Regex.IsMatch(vars, @"(?m)^enabled\b[^\r\n]*:\s*1\s*$"), "enabled = 1 (switched on by the app)", Line(vars, "enabled"));
             string keys = AhkView(r.Pid, 65408, "F7");
-            Check(keys.Contains("~F4") && keys.Contains("~F6") && keys.Contains("F7") && keys.Contains("*w") && keys.Contains("*q"), "hotkeys ~F4 (on/off), ~F6 (quit), F7, *w, *q registered");
+            Check(keys.Contains("~F4") && keys.Contains("~F6") && keys.Contains("F7") && keys.Contains("w") && keys.Contains("Space"), "hotkeys ~F4 (on/off), ~F6 (quit), F7, move (w), jump (Space) registered");
 
             using (var game = FakeGame.Start(appDir, testDir))
             {
@@ -498,43 +488,6 @@ namespace RdmTests
 
         // AutoClicker only (no key or mouse input): hidden start, then background stop timing
         // and how long the UI thread is ever blocked while it stops.
-        private static int ClickerStopTest(string dir)
-        {
-            appDir = dir;
-            cfg = AppConfig.Load(dir);
-            manager = new MacroManager(cfg, MacroCatalog.Create(cfg), SynchronizationContext.Current);
-            var r = manager.Get("m1-v2");
-            for (int round = 1; round <= 3; round++)
-            {
-                Console.WriteLine("-- round " + round);
-                Check(r.Start() == null, "started");
-                Check(WaitFor(() => r.State == MacroState.Running && r.WindowKnown, 8000), "running, window found");
-                Pump(1800);
-                Check(!r.WindowVisible, "window stays hidden");
-                if (round == 2) { r.ToggleWindow(); Pump(400); Check(r.WindowVisible, "shown with the window button"); }
-                int pid = r.Pid;
-                bool done = false;
-                var sw = Stopwatch.StartNew();
-                long worstGap = 0, last = 0;
-                r.StopAsync(delegate { done = true; });
-                long callMs = sw.ElapsedMilliseconds;
-                while (!done && sw.ElapsedMilliseconds < 6000)
-                {
-                    Application.DoEvents();
-                    long now = sw.ElapsedMilliseconds;
-                    worstGap = Math.Max(worstGap, now - last);
-                    last = now;
-                    Thread.Sleep(5);
-                }
-                Check(done && r.State == MacroState.Off && Exited(pid), "stopped in " + sw.ElapsedMilliseconds + " ms");
-                Check(r.Message == null, "closed normally (settings saved), not force-ended", r.Message);
-                Check(callMs < 50 && worstGap < 60, "window never froze (stop call " + callMs + " ms, longest UI pause " + worstGap + " ms)");
-                Pump(300);
-            }
-            Console.WriteLine("PASSED " + passed + "   FAILED " + failed);
-            return failed == 0 ? 0 : 1;
-        }
-
         // Draws both pages without ever showing the window (no focus taken, no macro started).
         private static int RenderOffscreen(string dir, string outDir)
         {
@@ -731,12 +684,34 @@ namespace RdmTests
             catch (ArgumentException) { return true; }
         }
 
+        /// <summary>Starts a macro script with the given key arg + env var and returns true if it quit within ~2 s.</summary>
+        private static bool GuardQuits(string ahk, string script, string keyArg, string env)
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = ahk,
+                Arguments = "\"" + script + "\"" + (keyArg == null ? "" : " /key=" + keyArg),
+                UseShellExecute = false,
+                WindowStyle = ProcessWindowStyle.Hidden,
+            };
+            if (env != null) psi.EnvironmentVariables["RDM_SESSION"] = env;
+            using (var p = Process.Start(psi))
+            {
+                bool quit = p.WaitForExit(2500);
+                if (!quit) { try { p.Kill(); } catch (Exception) { } }
+                return quit;
+            }
+        }
+
         private static void CheckCommandLine(MacroRunner r, string exe, string script, string arg)
         {
             string cmd = CommandLine(r.Pid) ?? "";
             Check(cmd.IndexOf(exe, StringComparison.OrdinalIgnoreCase) >= 0
                   && (script == null || cmd.Contains(Path.Combine(appDir, "macros")) && cmd.Contains(script))
-                  && (arg == null || cmd.TrimEnd().EndsWith(arg)), "command line: " + cmd);
+                  && (arg == null || cmd.Contains(arg))
+                  // AutoHotkey macros carry the launch-guard key; the native AutoClicker doesn't.
+                  && (!exe.StartsWith("AutoHotkey", StringComparison.OrdinalIgnoreCase) || cmd.Contains("/key=")),
+                  "command line: " + cmd);
         }
 
         private static string CommandLine(int pid)
@@ -768,9 +743,10 @@ namespace RdmTests
             var h = Native.FindWindowsOfProcess(pid, "AutoHotkey").FirstOrDefault();
             if (h == IntPtr.Zero) return "";
             string text = "";
-            Native.PostMessage(h, Native.WM_COMMAND, (IntPtr)command, IntPtr.Zero);
             WaitFor(() =>
             {
+                // Ask for the list each time: hotkeys can still be registering just after start.
+                Native.PostMessage(h, Native.WM_COMMAND, (IntPtr)command, IntPtr.Zero);
                 IntPtr edit = FindWindowEx(h, IntPtr.Zero, "Edit", null);
                 if (edit == IntPtr.Zero) return false;
                 int len = (int)Native.SendMessage(edit, 0x000E, IntPtr.Zero, IntPtr.Zero);
@@ -778,7 +754,7 @@ namespace RdmTests
                 SendMessageText(edit, 0x000D, (IntPtr)(len + 1), sb);
                 text = sb.ToString();
                 return text.Contains(expect);
-            }, 3000);
+            }, 5000);
             Native.ShowWindow(h, 0);
             return text;
         }

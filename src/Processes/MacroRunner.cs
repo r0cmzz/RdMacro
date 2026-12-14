@@ -45,10 +45,23 @@ namespace RogueDemonMacros.Processes
 
         public event Action<MacroRunner> Changed;
 
-        public MacroRunner(MacroDefinition def, AppConfig cfg, ChildProcessJob job, SynchronizationContext ui)
+        private readonly Core.ScriptVault vault;
+
+        public MacroRunner(MacroDefinition def, AppConfig cfg, ChildProcessJob job, SynchronizationContext ui, Core.ScriptVault vault = null)
         {
-            Def = def; this.cfg = cfg; this.job = job; this.ui = ui;
+            Def = def; this.cfg = cfg; this.job = job; this.ui = ui; this.vault = vault;
             State = MacroState.Off;
+        }
+
+        /// <summary>
+        /// Where the script to run actually is. When it's embedded in the app and we have a vault, that is
+        /// the app's own hidden copy (which the user can't see or double-click); otherwise the file on disk.
+        /// </summary>
+        private string ScriptPath()
+        {
+            if (Def.Embedded != null && vault != null && vault.Has(Def.Embedded))
+                return vault.Extract(Def.Embedded, Def.FileName);
+            return Def.FullPath(cfg);
         }
 
         public bool IsActive
@@ -62,7 +75,9 @@ namespace RogueDemonMacros.Processes
         public string Availability()
         {
             if (IsAutoHotkey && !Def.Runtime.Found) return Def.Runtime.Problem;
-            string path = Def.FullPath(cfg);
+            string path;
+            try { path = ScriptPath(); }
+            catch (Exception ex) { return "Couldn't prepare the macro: " + ex.Message; }
             if (!File.Exists(path)) return "The macro file is missing: " + path;
             return null;
         }
@@ -75,17 +90,22 @@ namespace RogueDemonMacros.Processes
             string problem = Availability();
             if (problem != null) return Fail(problem);
 
-            string path = Def.FullPath(cfg);
+            string path = ScriptPath();   // the app's own copy when the script is embedded
             var psi = new ProcessStartInfo
             {
                 UseShellExecute = false,
                 WorkingDirectory = Path.GetDirectoryName(path),
             };
+            // Launch guard: a secret, new each time the app starts, handed to the macro two ways
+            // (an argument and an environment variable). Each AutoHotkey macro checks it on the first
+            // line and quits at once if it's missing, so double-clicking a macro file, or running a
+            // copy of it outside the app, does nothing.
+            psi.EnvironmentVariables["RDM_SESSION"] = cfg.SessionKey;
             if (IsAutoHotkey)
             {
                 // /ErrorStdOut: a script error is sent to us instead of a popup, so the card can show it.
                 psi.FileName = Def.Runtime.Path;
-                psi.Arguments = "/ErrorStdOut=UTF-8 \"" + path + "\"" + (Def.Arguments.Length > 0 ? " " + Def.Arguments : "");
+                psi.Arguments = "/ErrorStdOut=UTF-8 \"" + path + "\"" + (Def.Arguments.Length > 0 ? " " + Def.Arguments : "") + " /key=" + cfg.SessionKey;
                 psi.RedirectStandardError = true;
                 psi.StandardErrorEncoding = Encoding.UTF8;
             }

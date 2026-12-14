@@ -1,20 +1,32 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+
+; [Rogue Demon Macros] launch guard: this runs only from the RD Macros app.
+if (!RdmGuard())
+    ExitApp()
+RdmGuard() {
+    key := ""
+    for a in A_Args
+        if RegExMatch(a, "i)^/key=(.+)$", &m)
+            key := m[1]
+    return key != "" && key == EnvGet("RDM_SESSION")
+}
+
 ; M2 AutoClicker: hold the lower side mouse button (Mouse 4) in Roblox = fast right clicks.
 SetMouseDelay -1
 
-cps := 120          ; كم نقرة يمين بالثانية وأنت ماسك Mouse 4
+cps := 120          ; right clicks per second while you hold Mouse 4
 enabled := false
 ; Started from the app with /on = on right away (same as pressing F4 once).
 if (A_Args.Length && A_Args[1] = "/on")
     enabled := true
 
 ; ~ lets F4 / F6 also reach the other macros, so one press pauses / quits all of them.
-~F4:: {                     ; تشغيل / إيقاف الماكرو
+~F4:: {                     ; pause / resume the macro
     global enabled
     enabled := !enabled
 }
-~F6::ExitApp                ; خروج نهائي
+~F6::ExitApp                ; quit
 
 ; Combat Controls: the app passes the buttons chosen in its Combat Controls window as
 ; /trigger=<key> /output=<key> (AutoHotkey key names, keyboard keys as vkXX).

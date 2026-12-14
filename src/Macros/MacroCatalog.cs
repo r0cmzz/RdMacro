@@ -31,14 +31,12 @@ namespace RogueDemonMacros.Macros
             var m1v2 = new MacroDefinition
             {
                 Id = "m1-v2", CategoryId = "combat", ExclusiveGroup = "m1", Version = 2,
-                OutsideConflicts = new[] { "Macro m1.ahk", "SpeedAutoClicker.exe" },
+                OutsideConflicts = new[] { "Macro m1.ahk", "AutoClicker.ahk", "SpeedAutoClicker.exe" },
                 Name = "AutoClicker",
-                Tag = "AUTOCLICKER", NavLabel = "CLICKER", ShowNumber = false, StartHidden = true,
-                Description = "Speed AutoClicker 1.6.2 with your saved settings, running in the background " +
-                              "(its window stays hidden). The window button opens its settings.",
-                Kind = MacroKind.NativeExe, Folder = "m1-v2", FileName = "SpeedAutoClicker.exe",
-                HasWindow = true,
-                Runtime = new RuntimeInfo { Label = "Windows app", Version = "1.6.2" },
+                Tag = "AUTOCLICKER", NavLabel = "CLICKER",
+                Description = "Hold the side button in Roblox for very fast clicks, to escape combos.",
+                Kind = MacroKind.AutoHotkeyV2, Folder = "m1-v2", FileName = "AutoClicker.ahk",
+                Runtime = cfg.AhkV2,
             };
 
             // ---------------- Breathing ----------------
@@ -91,7 +89,7 @@ namespace RogueDemonMacros.Macros
                 Id = "m2-clicker", CategoryId = "combat", ExclusiveGroup = "m2", Version = 3,
                 OutsideConflicts = new[] { "M2 AutoClicker.ahk" },
                 Name = "M2",
-                Tag = "AUTOCLICKER", NavLabel = "M2", ShowNumber = false,
+                Tag = "AUTOCLICKER", NavLabel = "M2",
                 Description = "Hold the lower side mouse button (Mouse 4) in Roblox for fast right clicks.",
                 Kind = MacroKind.AutoHotkeyV2, Folder = "m2", FileName = "M2 AutoClicker.ahk",
                 Runtime = cfg.AhkV2,
@@ -103,7 +101,7 @@ namespace RogueDemonMacros.Macros
                 Id = "f-booster", CategoryId = "combat", ExclusiveGroup = "block", Version = 4,
                 OutsideConflicts = new[] { "Block.ahk", "Block Macro.ahk", "F Booster.ahk" },
                 Name = "Block",
-                Tag = "BLOCK", NavLabel = "BLOCK", ShowNumber = false,
+                Tag = "BLOCK", NavLabel = "BLOCK",
                 Description = "Like Original Macro V1, for the block key: a quick F tap sends a burst of fast F presses; " +
                               "holding F blocks normally. Roblox only, never while chatting.",
                 Kind = MacroKind.AutoHotkeyV2, Folder = "block", FileName = "Block.ahk",
@@ -112,6 +110,10 @@ namespace RogueDemonMacros.Macros
             };
 
             foreach (var d in new[] { m1v1, m1v2, m2, fBoost }) ApplyCombatControls(d, cfg.Combat);
+
+            // Every macro is an AutoHotkey script embedded in the app (run from the vault).
+            foreach (var d in new[] { m1v1, m1v2, m2, b1, b2, fBoost })
+                d.Embedded = "RogueDemonMacros.vault." + d.Id + ".ahk";
 
             return new List<MacroCategory>
             {
@@ -153,10 +155,16 @@ namespace RogueDemonMacros.Macros
                     };
                     break;
                 case "m1-v2":
-                    def.Controls = SpeedClickerSettings.ReadControls();
-                    string clickerKey = SpeedClickerSettings.HotkeyName();
-                    def.GlobalHotkeys = clickerKey == null ? new string[0] : new[] { clickerKey };
                     def.Info = "Use it to escape combos: hold " + Plain(cc.Get(def.Id, "Trigger")) + " for rapid clicks.";
+                    def.Arguments = "/on" + cc.ScriptArguments(def.Id);
+                    def.Controls = new[]
+                    {
+                        new KeyHint("Hold " + name("Trigger"), InputBinding.KindOf(cc.Get(def.Id, "Output")) == InputKinds.MainButtons
+                            ? name("Output").Substring(0, 1) + name("Output").Substring(1).ToLowerInvariant() + "s"
+                            : name("Output") + " spam"),
+                        new KeyHint("F4", "Pause"),
+                        new KeyHint("F6", "Quit"),
+                    };
                     break;
                 case "f-booster":
                     def.Info = "Makes your block faster: every quick " + InputBinding.DisplayName(cc.Get(def.Id, "Trigger")) +

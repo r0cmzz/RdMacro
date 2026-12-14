@@ -31,6 +31,8 @@ namespace RogueDemonMacros.Macros
         public MacroKind Kind;
         public string Folder;          // sub folder of macros\
         public string FileName;        // script or exe inside Folder
+        /// <summary>Resource name when the script is embedded in the app (run from the vault, not a loose file).</summary>
+        public string Embedded;
         public string Arguments = "";  // passed to the script / exe
         public KeyHint[] Controls = new KeyHint[0];
 

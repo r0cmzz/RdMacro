@@ -51,23 +51,36 @@ namespace RogueDemonMacros
 
                 var cfg = AppConfig.Load(AppDomain.CurrentDomain.BaseDirectory);
                 try { Updater.CleanUp(cfg.BaseDir); } catch (Exception) { }   // the exe left by the last update
-                if (!System.IO.Directory.Exists(cfg.MacrosDir))
+                // Opened from inside a ZIP: Windows unpacks only the exe to a temp folder, so settings and
+                // Fast Flag backups would be lost when it closes. Ask to extract first.
+                if (cfg.BaseDir.IndexOf(".zip", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    // Opened from inside a ZIP: Windows unpacks only the exe to a temp folder,
-                    // so the macros next to it are missing. Say so plainly instead of per-card errors.
-                    bool inZip = cfg.BaseDir.IndexOf(".zip", StringComparison.OrdinalIgnoreCase) >= 0;
-                    ThemedDialog.Tell(null, inZip ? "Extract the ZIP first" : "The macros folder is missing",
-                        inZip
-                            ? "RD Macros was opened from inside the ZIP file. Windows only unpacks the app itself that way, so the macros are missing.\n\nRight-click the ZIP → Extract All, then open " + System.IO.Path.GetFileName(Application.ExecutablePath) + " from the extracted folder."
-                            : "The \"macros\" folder should be next to " + System.IO.Path.GetFileName(Application.ExecutablePath) + ":\n" + cfg.MacrosDir + "\n\nKeep the whole app folder together (download it again if needed).");
-                    if (inZip) return;
+                    ThemedDialog.Tell(null, "Extract the ZIP first",
+                        "RD Macros was opened from inside the ZIP file, so your settings couldn't be kept.\n\nRight-click the ZIP → Extract All, then open " +
+                        System.IO.Path.GetFileName(Application.ExecutablePath) + " from the extracted folder.");
+                    return;
                 }
-                var manager = new MacroManager(cfg, MacroCatalog.Create(cfg), SynchronizationContext.Current);
-                using (var logo = LoadLogo())
+                // The released exe carries its macros inside it, so it doesn't need a "macros" folder.
+                // Only a build without them (from source, without build.ps1) reads them from that folder.
+                bool embedded = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceNames()
+                                      .Any(n => n.StartsWith("RogueDemonMacros.vault.", StringComparison.Ordinal));
+                if (!embedded && !System.IO.Directory.Exists(cfg.MacrosDir))
                 {
-                    var form = new MainForm(cfg, manager, logo);
-                    if (updated) form.Shown += delegate { form.Notice("Updated to version " + AppConfig.AppVersion + "."); };
-                    Application.Run(form);
+                    ThemedDialog.Tell(null, "The macros folder is missing",
+                        "The \"macros\" folder should be next to " + System.IO.Path.GetFileName(Application.ExecutablePath) + ":\n" + cfg.MacrosDir +
+                        "\n\nKeep the whole app folder together (download it again if needed).");
+                }
+                // The scripts live inside this exe; the vault unpacks them to a hidden folder while the app
+                // runs and deletes it on exit, so the macros folder has no script files to open or run.
+                using (var vault = new Core.ScriptVault(System.Reflection.Assembly.GetExecutingAssembly()))
+                {
+                    var manager = new MacroManager(cfg, MacroCatalog.Create(cfg), SynchronizationContext.Current, vault);
+                    using (var logo = LoadLogo())
+                    {
+                        var form = new MainForm(cfg, manager, logo);
+                        if (updated) form.Shown += delegate { form.Notice("Updated to version " + AppConfig.AppVersion + "."); };
+                        Application.Run(form);
+                    }
                 }
             }
         }

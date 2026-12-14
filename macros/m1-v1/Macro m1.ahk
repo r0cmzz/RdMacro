@@ -1,11 +1,24 @@
 ﻿#Requires AutoHotkey v2.0
 #SingleInstance Force
+
+; [Rogue Demon Macros] launch guard: this runs only from the RD Macros app.
+; Double-clicking the file, or a copy outside the app, has no secret key and quits at once.
+if (!RdmGuard())
+    ExitApp()
+RdmGuard() {
+    key := ""
+    for a in A_Args
+        if RegExMatch(a, "i)^/key=(.+)$", &m)
+            key := m[1]
+    return key != "" && key == EnvGet("RDM_SESSION")
+}
+
 ; Original Macro V1, written for AutoHotkey v2 (same behavior as the v1 script).
 SetMouseDelay -1
 
 cps := 120
-burst := 10     ; كم نقرة يرسل الماكرو بعد كل نقرة سريعة
-holdMs := 200   ; ضغط أطول من كذا (بالملي ثانية) = ضغط مطوّل: الماكرو ما يتدخل أبداً
+burst := 10     ; how many clicks the macro sends after each quick tap
+holdMs := 200   ; a press longer than this (ms) is a hold: the macro never steps in
 enabled := false
 ; [Rogue Demon Macros] started from the app with /on = armed right away
 ; (same as pressing F4 once). F4 still pauses / resumes it in game.
@@ -14,11 +27,11 @@ if (A_Args.Length && A_Args[1] = "/on")
 
 ; [Rogue Demon Macros] ~ lets F4 / F6 also reach the other macros, so one press
 ; pauses / quits all of them together.
-~F4:: {                     ; تشغيل / إيقاف الماكرو
+~F4:: {                     ; pause / resume the macro
     global enabled
     enabled := !enabled
 }
-~F6::ExitApp                ; خروج نهائي
+~F6::ExitApp                ; quit
 
 ; [Rogue Demon Macros] Combat Controls: the app passes the buttons chosen in its
 ; Combat Controls window as /trigger=<key> /output=<key> (AutoHotkey key names,
@@ -36,24 +49,24 @@ HotIf
 OnTrigger(*) {
     global enabled
     if !enabled
-        return              ; لو مطفي، الكليك العادي يشتغل (ضغط مطوّل طبيعي)
+        return              ; off: a normal click works as usual (a hold stays a normal hold)
 
-    ; ضغطتك نفسها توصل للعبة طبيعية، والماكرو ما يرسل ولا شي وأنت ضاغط
-    ; (عشان السكل يتشحن وأنت ماسك، وينطلق لما تشيل إصبعك).
+    ; Your own press reaches the game as normal, and the macro sends nothing while you hold
+    ; (so a skill charges while you hold and fires when you let go).
     Loop
     {
-        ; ننتظر تشيل إصبعك (لين holdMs):
+        ; Wait for you to let go (up to holdMs):
         if !KeyWait(trigger, "T" holdMs / 1000)
         {
-            ; ضغط مطوّل: الماكرو ما يتدخل أبداً لين تشيل إصبعك
+            ; A hold: the macro never steps in until you let go
             KeyWait trigger
             return
         }
-        ; نقرة سريعة: بعد ما شلت إصبعك، دفعة نقرات سريعة
+        ; A quick tap: once you let go, a burst of fast clicks
         if !SendBurst()
-            return          ; الدفعة خلصت (أو طلعت من روبلوكس / وقفته)
-        ; [polish] ضغطت من جديد وسط الدفعة: هذي الضغطة ما تضيع، نرجع نشوف
-        ; هل هي نقرة سريعة (دفعة جديدة) ولا ضغط مطوّل (ما نتدخل).
+            return          ; the burst finished (or you left Roblox / paused it)
+        ; [polish] You pressed again during the burst: that press isn't lost; check again
+        ; whether it's a quick tap (a new burst) or a hold (the macro stays out of it).
     }
 }
 
@@ -64,7 +77,7 @@ SendBurst() {
     {
         if (!enabled || !WinActive(RobloxWin))    ; [polish] only while Roblox is in front
             return false
-        if GetKeyState(trigger, "P")              ; ضغطت من جديد؟ وقف الدفعة وخل ضغطتك تمشي
+        if GetKeyState(trigger, "P")              ; pressed again? stop the burst and let your press through
             return true
         SendDown(output)
         ; [polish] You pressed right now (between the check and this click)? Then this

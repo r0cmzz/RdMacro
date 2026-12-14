@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
-using System.Xml;
 using RogueDemonMacros.Core;
 
 namespace RogueDemonMacros.Macros
@@ -213,9 +212,9 @@ namespace RogueDemonMacros.Macros
             new BindingSlot { MacroId = "m1-v1", Key = "Output", Label = "Burst sends", Default = "LButton", Allowed = InputKinds.Everything,
                               Help = "What the 10-tap burst presses." },
             new BindingSlot { MacroId = ClickerId, Key = "Trigger", Label = "Hold button", Default = "XButton2", Allowed = InputKinds.AllButtons,
-                              Help = "Hold it to click. Saved in the AutoClicker's own settings." },
-            new BindingSlot { MacroId = ClickerId, Key = "Output", Label = "Clicks with", Default = "LButton", Allowed = InputKinds.MainButtons,
-                              Help = "The AutoClicker can only click left, right or middle." },
+                              Help = "Hold it in Roblox for rapid clicks." },
+            new BindingSlot { MacroId = ClickerId, Key = "Output", Label = "Clicks with", Default = "LButton", Allowed = InputKinds.Everything,
+                              Help = "What it spams while held." },
             new BindingSlot { MacroId = "m2-clicker", Key = "Trigger", Label = "Hold button", Default = "XButton1", Allowed = InputKinds.AllButtons,
                               Help = "Hold it in Roblox for the fast clicks." },
             new BindingSlot { MacroId = "m2-clicker", Key = "Output", Label = "Sends", Default = "RButton", Allowed = InputKinds.Everything,
@@ -227,16 +226,14 @@ namespace RogueDemonMacros.Macros
         };
 
         private readonly string iniPath;
-        private readonly string clickerConfig;
         private readonly Dictionary<string, string> values = new Dictionary<string, string>();
 
         /// <summary>Saved values that couldn't be used (and were replaced by the default), for a notice.</summary>
         public readonly List<string> Problems = new List<string>();
 
-        public CombatControls(string iniPath, string clickerConfigPath)
+        public CombatControls(string iniPath)
         {
             this.iniPath = iniPath;
-            clickerConfig = clickerConfigPath;
             Reload();
         }
 
@@ -257,7 +254,7 @@ namespace RogueDemonMacros.Macros
             Problems.Clear();
             foreach (var s in Slots)
             {
-                string raw = s.MacroId == ClickerId ? ReadClicker(s) : ReadIni(s.IniKey);
+                string raw = ReadIni(s.IniKey);
                 if (string.IsNullOrEmpty(raw)) { values[s.IniKey] = s.Default; continue; }   // missing: default
                 string t = InputBinding.Normalize(raw);
                 if (t == null || InputBinding.Problem(t, s.Allowed) != null)
@@ -279,7 +276,7 @@ namespace RogueDemonMacros.Macros
             string t = InputBinding.Normalize(token);
             string why = InputBinding.Problem(t, s.Allowed);
             if (why != null) return why;
-            string err = macroId == ClickerId ? WriteClicker(s, t) : WriteIni(s.IniKey, t);
+            string err = WriteIni(s.IniKey, t);
             if (err != null) return err;
             values[s.IniKey] = t;
             return null;
@@ -324,96 +321,7 @@ namespace RogueDemonMacros.Macros
             catch (Exception ex) { return "Couldn't save: " + ex.Message; }
         }
 
-        // ---------------- Speed AutoClicker's ac.config ----------------
-
-        public bool ClickerConfigExists { get { return clickerConfig != null && File.Exists(clickerConfig); } }
-
-        private XmlNode ClickerSetting(XmlDocument doc, string name)
-        {
-            return doc.SelectSingleNode("//setting[@name='" + name + "']");
-        }
-
-        private string ReadClicker(BindingSlot s)
-        {
-            try
-            {
-                if (!ClickerConfigExists) return null;
-                var doc = new XmlDocument();
-                doc.Load(clickerConfig);
-                if (s.Key == "Trigger")
-                {
-                    var n = ClickerSetting(doc, "Hotkey");
-                    if (n == null) return null;
-                    var inner = new XmlDocument();
-                    inner.LoadXml(n.InnerText.Trim());
-                    var keys = inner.SelectNodes("//*[local-name()='string']").Cast<XmlNode>().Select(x => x.InnerText.Trim()).Where(x => x.Length > 0).ToList();
-                    if (keys.Count == 0) return null;
-                    if (keys.Count > 1) return string.Join("+", keys.ToArray());   // a key combo: not something this window edits
-                    return InputBinding.FromKeysName(keys[0]) ?? keys[0];
-                }
-                else
-                {
-                    var n = ClickerSetting(doc, "MouseButton");
-                    if (n == null) return null;
-                    switch (n.InnerText.Trim())
-                    {
-                        case "Left": return "LButton";
-                        case "Right": return "RButton";
-                        case "Middle": return "MButton";
-                        default: return n.InnerText.Trim();
-                    }
-                }
-            }
-            catch (Exception) { return null; }   // unreadable: defaults
-        }
-
-        private string WriteClicker(BindingSlot s, string token)
-        {
-            if (!ClickerConfigExists)
-                return "The AutoClicker hasn't saved its settings yet. Turn it on once, then try again.";
-            try
-            {
-                var doc = new XmlDocument { PreserveWhitespace = true };
-                doc.Load(clickerConfig);
-                string settingName = s.Key == "Trigger" ? "Hotkey" : "MouseButton";
-                var node = ClickerSetting(doc, settingName);
-                if (node == null)
-                {
-                    var parent = doc.SelectSingleNode("//AutoClicker.Properties.Settings");
-                    if (parent == null) return "The AutoClicker's settings file has an unexpected layout, so it was left alone.";
-                    var el = doc.CreateElement("setting");
-                    el.SetAttribute("name", settingName);
-                    el.SetAttribute("serializeAs", s.Key == "Trigger" ? "Xml" : "String");
-                    parent.AppendChild(el);
-                    node = el;
-                }
-                if (s.Key == "Trigger")
-                {
-                    string name = InputBinding.ToKeysName(token);
-                    if (name == null) return "The AutoClicker can't use that key.";
-                    node.InnerText = "<?xml version=\"1.0\" encoding=\"utf-16\"?>\r\n" +
-                        "<ArrayOfString xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\r\n" +
-                        "  <string>" + System.Security.SecurityElement.Escape(name) + "</string>\r\n" +
-                        "</ArrayOfString>";
-                }
-                else
-                {
-                    switch (token)
-                    {
-                        case "LButton": node.InnerText = "Left"; break;
-                        case "RButton": node.InnerText = "Right"; break;
-                        case "MButton": node.InnerText = "Middle"; break;
-                        default: return "The AutoClicker can only click left, right or middle.";
-                    }
-                }
-                // Write to a temp file first, then swap, so a failure never leaves a half-written file.
-                string tmp = clickerConfig + ".rdm-tmp";
-                using (var w = new XmlTextWriter(tmp, new UTF8Encoding(true))) doc.Save(w);
-                File.Copy(tmp, clickerConfig, true);
-                File.Delete(tmp);
-                return ReadClicker(s) == token ? null : "The AutoClicker's settings didn't take the new value.";
-            }
-            catch (Exception ex) { return "Couldn't change the AutoClicker's settings: " + ex.Message; }
-        }
+        /// <summary>Kept for the UI: every macro is now a normal AutoHotkey script, nothing to be "missing".</summary>
+        public bool ClickerConfigExists { get { return true; } }
     }
 }

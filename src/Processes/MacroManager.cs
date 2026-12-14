@@ -42,13 +42,13 @@ namespace RogueDemonMacros.Processes
 
         public event Action<MacroRunner> RunnerChanged;
 
-        public MacroManager(AppConfig cfg, List<MacroCategory> categories, SynchronizationContext ui)
+        public MacroManager(AppConfig cfg, List<MacroCategory> categories, SynchronizationContext ui, Core.ScriptVault vault = null)
         {
             Categories = categories;
             foreach (var cat in categories)
                 foreach (var def in cat.Versions)
                 {
-                    var r = new MacroRunner(def, cfg, job, ui);
+                    var r = new MacroRunner(def, cfg, job, ui, vault);
                     r.Changed += delegate (MacroRunner x) { var h = RunnerChanged; if (h != null) h(x); };
                     runners[def.Id] = r;
                 }

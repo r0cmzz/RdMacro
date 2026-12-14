@@ -110,8 +110,20 @@ namespace RogueDemonMacros.Performance
 
         public List<FlagEntry> Applicable(FlagConfig c)
         {
+            return c.Flags.Where(f => f.Enabled && IsApplied(f)).ToList();
+        }
+
+        /// <summary>
+        /// Whether a flag is written to Roblox. Built-in preset flags are written only when they are on
+        /// Roblox's allowlist. A flag the user added themselves (<see cref="FlagEntry.Custom"/>) is always
+        /// written, whatever its name or value: the user decides. (Its value is a JSON token that already
+        /// parsed, so the file stays valid JSON.) Roblox itself still ignores flags off its allowlist.
+        /// </summary>
+        public bool IsApplied(FlagEntry f)
+        {
+            if (f.Custom) return true;
             string why;
-            return c.Flags.Where(f => f.Enabled && Rules.Check(f.Name, f.Raw, out why) == FlagSupport.Supported).ToList();
+            return Rules.Check(f.Name, f.Raw, out why) == FlagSupport.Supported;
         }
 
         // ================================================================ state

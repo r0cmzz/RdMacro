@@ -17,6 +17,9 @@ namespace RogueDemonMacros.Performance
         public bool Enabled { get; set; }
         /// <summary>The value it had when imported, to show what was edited.</summary>
         public string ImportedRaw { get; set; }
+        /// <summary>A flag the user added themselves (not part of the built-in RnmFastFlag preset).
+        /// Custom flags are written to Roblox even when they are not on Roblox's allowlist.</summary>
+        public bool Custom { get; set; }
     }
 
     /// <summary>A saved set of flags (for example "VeloStrap", or one you made).</summary>
@@ -26,6 +29,10 @@ namespace RogueDemonMacros.Performance
         public string SourceFile { get; set; }
         public string SourceHash { get; set; }
         public string ImportedAt { get; set; }
+        /// <summary>A set of flags the user added in the app (shown as its own card; can be deleted).</summary>
+        public bool UserSet { get; set; }
+        /// <summary>The set's switch: its flags are in Roblox while it is on.</summary>
+        public bool On { get; set; }
         public List<FlagEntry> Flags { get; set; }
 
         public FlagConfig() { Flags = new List<FlagEntry>(); }

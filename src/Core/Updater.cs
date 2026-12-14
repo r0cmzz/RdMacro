@@ -9,7 +9,7 @@ using System.Net;
 namespace RogueDemonMacros.Core
 {
     /// <summary>
-    /// Updates the app from its GitHub repository (r0cmzz/RdMacro):
+    /// Updates the app from its GitHub distribution repository (r0cmzz/RdMacro-dist):
     ///  1. Check: reads version.txt on the main branch and compares it with this app's version.
     ///  2. Download: the repository as a zip (HTTPS, github.com only).
     ///  3. Install: copies the new files over the app folder. Never touches your own data:
@@ -19,9 +19,11 @@ namespace RogueDemonMacros.Core
     /// </summary>
     public static class Updater
     {
-        public const string Repo = "r0cmzz/RdMacro";
-        public static string VersionUrl = "https://raw.githubusercontent.com/" + Repo + "/main/version.txt";
-        public static string ZipUrl = "https://github.com/" + Repo + "/archive/refs/heads/main.zip";
+        public const string Repo = "r0cmzz/RdMacro-dist";
+        // Updates come from the latest GitHub Release's assets (the exe-only package), not the source.
+        // "releases/latest/download/<asset>" always points to the newest published release.
+        public static string VersionUrl = "https://github.com/" + Repo + "/releases/latest/download/version.txt";
+        public static string ZipUrl = "https://github.com/" + Repo + "/releases/latest/download/RD-Macros.zip";
         public const string ExeName = "RogueDemonMacros.exe";
 
         // Your own data: never overwritten by an update.

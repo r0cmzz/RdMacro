@@ -1,5 +1,17 @@
 ﻿#Requires AutoHotkey v2.0
 #SingleInstance Force
+
+; [Rogue Demon Macros] launch guard: this runs only from the RD Macros app.
+if (!RdmGuard())
+    ExitApp()
+RdmGuard() {
+    key := ""
+    for a in A_Args
+        if RegExMatch(a, "i)^/key=(.+)$", &m)
+            key := m[1]
+    return key != "" && key == EnvGet("RDM_SESSION")
+}
+
 ; Block: like Original Macro V1, but for the block key (F).
 ;   Quick tap  -> your F reaches the game, then a burst of fast F presses after you lift your finger.
 ;   Long press -> nothing extra: the game gets your real hold (block stays held).

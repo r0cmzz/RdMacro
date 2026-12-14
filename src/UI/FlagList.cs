@@ -31,6 +31,8 @@ namespace RogueDemonMacros.UI
         private readonly Font pillFont = Theme.BodySemi(7f);
 
         public event Action<FlagEntry> EnabledToggled;
+        /// <summary>Shown when the list is empty.</summary>
+        public string EmptyText = "No flags to show here.";
         /// <summary>Return null to accept the new text, or the reason it's not allowed.</summary>
         public Func<FlagEntry, string, string> ValueEdited;
 
@@ -95,9 +97,14 @@ namespace RogueDemonMacros.UI
             {
                 string why;
                 var s = classify(items[row], out why);
-                t = s == FlagSupport.Supported
-                    ? items[row].Name + "\nRoblox reads this flag." + (items[row].Enabled ? "" : " Switched off: it won't be applied.") + "\nDouble-click the value to edit it."
-                    : items[row].Name + "\n" + why;
+                var it = items[row];
+                string off = it.Enabled ? "" : " Switched off: it won't be applied.";
+                if (s == FlagSupport.Supported)
+                    t = it.Name + "\nRoblox reads this flag." + off + "\nDouble-click the value to edit it.";
+                else if (it.Custom)
+                    t = it.Name + "\nYour flag: written to Roblox when Fast Flags are ON, but Roblox ignores it (not on its allowlist)." + off + "\nDouble-click the value to edit it.";
+                else
+                    t = it.Name + "\n" + why;
             }
             if (t != tipText) { tipText = t; tip.SetToolTip(this, t); }
             bool hand = row >= 0 && (SwitchRect(row).Contains(e.Location) || ValueRect(row).Contains(e.Location)) && Supported(row);
@@ -133,7 +140,9 @@ namespace RogueDemonMacros.UI
             if (row >= 0 && ValueRect(row).Contains(e.Location) && Supported(row)) BeginEdit(row);
         }
 
-        private bool Supported(int row) { string why; return classify(items[row], out why) == FlagSupport.Supported; }
+        /// <summary>Can this row be switched and edited? Supported flags, and every flag the user added.</summary>
+        private bool Supported(int row) { return Usable(items[row]); }
+        private bool Usable(FlagEntry f) { string why; return f.Custom || classify(f, out why) == FlagSupport.Supported; }
 
         // ---------------------------------------------------------- editing
         private void BeginEdit(int row)
@@ -197,7 +206,7 @@ namespace RogueDemonMacros.UI
             if (items.Count == 0)
             {
                 using (var b = new SolidBrush(Theme.TextMuted))
-                    g.DrawString("No flags to show here.", Theme.Body(9f), b, Theme.Sf(56), HeadH + Theme.Sf(14));
+                    g.DrawString(EmptyText, Theme.Body(9f), b, Theme.Sf(56), HeadH + Theme.Sf(14));
             }
             int first = Math.Max(0, scroll / RowH), last = Math.Min(items.Count - 1, (scroll + ViewH) / RowH);
             var fmt = StringFormat.GenericTypographic;
@@ -207,7 +216,7 @@ namespace RogueDemonMacros.UI
                 var r = RowRect(i);
                 string why;
                 var s = classify(f, out why);
-                bool sup = s == FlagSupport.Supported;
+                bool sup = Usable(f);   // drawn as active: supported flags and the user's own flags
                 if (i == hoverRow) using (var b = new SolidBrush(Theme.SurfaceHover)) g.FillRectangle(b, r);
                 using (var pen = new Pen(Gfx.Alpha(Theme.Border, 160))) g.DrawLine(pen, Theme.S(14), r.Bottom - 1, r.Right - Theme.S(6), r.Bottom - 1);
 
@@ -250,14 +259,16 @@ namespace RogueDemonMacros.UI
 
                 // status pill
                 string pill; Color pc;
-                if (s == FlagSupport.Supported) { pill = on ? "APPLIES" : "OFF"; pc = on ? Theme.Red : Theme.TextMuted; }
+                bool reads = s == FlagSupport.Supported;
+                if (reads) { pill = on ? "APPLIES" : "OFF"; pc = on ? Theme.Red : Theme.TextMuted; }
+                else if (f.Custom) { pill = on ? "ADDED" : "OFF"; pc = on ? Theme.Amber : Theme.TextMuted; }
                 else if (s == FlagSupport.NotAllowlisted) { pill = "IGNORED"; pc = Theme.TextFaint; }
                 else { pill = "INVALID"; pc = Theme.Amber; }
                 SizeF ps = g.MeasureString(pill, pillFont, 1000, fmt);
                 var pr = new RectangleF(ColStatus + Theme.Sf(4), r.Y + (RowH - Theme.Sf(20)) / 2, ps.Width + Theme.Sf(16), Theme.Sf(20));
-                Gfx.FillRound(g, Gfx.Alpha(pc, s == FlagSupport.Supported && on ? 38 : 18), pr, pr.Height / 2);
+                Gfx.FillRound(g, Gfx.Alpha(pc, reads && on ? 38 : 18), pr, pr.Height / 2);
                 Gfx.StrokeRound(g, Gfx.Alpha(pc, 140), Theme.Sf(1), pr, pr.Height / 2);
-                using (var b = new SolidBrush(s == FlagSupport.Supported && on ? Theme.RedSoft : pc))
+                using (var b = new SolidBrush(reads && on ? Theme.RedSoft : pc))
                     g.DrawString(pill, pillFont, b, pr.X + Theme.Sf(8), pr.Y + (pr.Height - ps.Height) / 2, fmt);
             }
             g.ResetClip();

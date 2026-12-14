@@ -50,11 +50,27 @@ $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
 $files = Get-ChildItem $src -Recurse -Filter *.cs | ForEach-Object { $_.FullName }
 $out = Join-Path $root 'RogueDemonMacros.exe'
+
+# The AutoHotkey macro scripts are embedded in the exe (not shipped as loose files the user could run).
+$scripts = [ordered]@{
+    'm1-v1'        = 'm1-v1\Macro m1.ahk'
+    'm2-clicker'   = 'm2\M2 AutoClicker.ahk'
+    'breathing-v1' = 'breathing-v1\brthnX2.ahk'
+    'breathing-v2' = 'breathing-v2\auto-breathing.ahk'
+    'f-booster'    = 'block\Block.ahk'
+    'm1-v2'        = 'm1-v2\AutoClicker.ahk'
+}
+$scriptRes = foreach ($id in $scripts.Keys) {
+    $p = Join-Path (Join-Path $root 'macros') $scripts[$id]
+    if (-not (Test-Path $p)) { throw "Missing script to embed: $p" }
+    "/resource:$p,RogueDemonMacros.vault.$id.ahk"
+}
+
 $cscArgs = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', "/out:$out", "/win32icon:$icoPath",
     "/win32manifest:$(Join-Path $src 'app.manifest')",
     "/resource:$logoPng,RogueDemonMacros.logo.png",
     '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll',
-    '/r:System.Management.dll', '/r:System.Xml.dll', '/r:System.Web.Extensions.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll') + $files
+    '/r:System.Management.dll', '/r:System.Xml.dll', '/r:System.Web.Extensions.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll') + $scriptRes + $files
 & $csc @cscArgs
 if ($LASTEXITCODE -ne 0) { throw "Build failed." }
 Write-Host "Built $out"

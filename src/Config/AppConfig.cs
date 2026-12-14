@@ -27,7 +27,7 @@ namespace RogueDemonMacros.Config
         public const string AppTitle = "RD MACROS";
         public const string WindowTitle = "RD Macros";
         /// <summary>The app's version, shown in the bottom-left corner. 0.01 = first real release.</summary>
-        public const string AppVersion = "0.03";
+        public const string AppVersion = "0.04";
 
         public string BaseDir { get; private set; }
         public string MacrosDir { get; private set; }
@@ -35,6 +35,8 @@ namespace RogueDemonMacros.Config
         public RuntimeInfo AhkV1 { get; private set; }
         public RuntimeInfo AhkV2 { get; private set; }
         public string LastCategory { get; set; }
+        /// <summary>A secret made new each time the app starts, passed to every macro so it runs only from here.</summary>
+        public string SessionKey { get; private set; }
         /// <summary>The buttons each combat macro uses (Combat Controls window).</summary>
         public RogueDemonMacros.Macros.CombatControls Combat { get; private set; }
 
@@ -48,7 +50,8 @@ namespace RogueDemonMacros.Config
             c.AhkV1 = c.FindAutoHotkey(1, c.Read("Paths", "AutoHotkeyV1", ""));
             c.AhkV2 = c.FindAutoHotkey(2, c.Read("Paths", "AutoHotkeyV2", ""));
             if (!File.Exists(c.IniPath)) c.WriteDefaults();
-            c.Combat = new RogueDemonMacros.Macros.CombatControls(c.IniPath, RogueDemonMacros.Macros.SpeedClickerSettings.ConfigPath);
+            c.SessionKey = Guid.NewGuid().ToString("N");
+            c.Combat = new RogueDemonMacros.Macros.CombatControls(c.IniPath);
             return c;
         }
 

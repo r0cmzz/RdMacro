@@ -1,3 +1,14 @@
+; [Rogue Demon Macros] launch guard: this runs only from the RD Macros app.
+if (!RdmGuard())
+    ExitApp()
+RdmGuard() {
+    key := ""
+    for a in A_Args
+        if RegExMatch(a, "i)^/key=(.+)$", &m)
+            key := m[1]
+    return key != "" && key == EnvGet("RDM_SESSION")
+}
+
 A_HotkeyInterval := 0
 #HotIf WinExist("Roblox")
 #HotIf WinActive("Roblox")

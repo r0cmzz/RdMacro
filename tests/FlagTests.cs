@@ -31,6 +31,7 @@ namespace RdmTests
             {
                 RealDetectAndImport();
                 Sandbox();
+                CustomFlags();
                 RealCycle();
             }
             catch (Exception ex) { Check(false, "crashed: " + ex); }
@@ -258,6 +259,50 @@ namespace RdmTests
         }
 
         // ------------------------------------------------------------ real Roblox folders
+        // ------------------------------------------------------------ the user's own flags (sandbox)
+        private static void CustomFlags()
+        {
+            Section("Your own flags: written whatever they are; built-in flags only when Roblox reads them");
+            string root = Path.Combine(sandbox, "custom");
+            var inst = new RobloxInstall { RobloxVersionsDir = Path.Combine(root, @"Roblox\Versions"), ReadRegistry = false };
+            string ver = Path.Combine(inst.RobloxVersionsDir, "version-cccc");
+            Directory.CreateDirectory(ver);
+            File.WriteAllText(Path.Combine(ver, "RobloxPlayerBeta.exe"), "test");
+            var eng = new FlagEngine(Path.Combine(root, "data"), inst);
+
+            var c = new FlagConfig { Name = "RnmFastFlag v.1" };
+            c.Flags.Add(new FlagEntry { Name = "FIntDebugForceMSAASamples", Raw = "\"0\"", Enabled = true });                  // built-in, allowlisted
+            c.Flags.Add(new FlagEntry { Name = "DFIntSomethingNotAllowed", Raw = "\"5\"", Enabled = true });                    // built-in, not allowlisted
+            c.Flags.Add(new FlagEntry { Name = "DFIntRakNetLoopMs", Raw = "\"1\"", Enabled = true, Custom = true });            // yours, not allowlisted
+            c.Flags.Add(new FlagEntry { Name = "TextureQualityOverride", Raw = "\"1\"", Enabled = true, Custom = true });       // yours, not a real flag name
+            c.Flags.Add(new FlagEntry { Name = "DFIntMaxFrameBufferSize", Raw = "6", Enabled = true, Custom = true });          // yours, bare number
+            c.Flags.Add(new FlagEntry { Name = "FFlagSwitchedOff", Raw = "\"True\"", Enabled = false, Custom = true });       // yours, switched off
+
+            var names = eng.Applicable(c).Select(f => f.Name).ToList();
+            Check(names.Contains("FIntDebugForceMSAASamples"), "built-in allowlisted flag is written");
+            Check(!names.Contains("DFIntSomethingNotAllowed"), "built-in flag off the allowlist is not written");
+            Check(names.Contains("DFIntRakNetLoopMs") && names.Contains("TextureQualityOverride") && names.Contains("DFIntMaxFrameBufferSize"),
+                  "your own flags are written even off the allowlist / with any name");
+            Check(!names.Contains("FFlagSwitchedOff"), "a switched-off flag is not written");
+
+            string cas = Path.Combine(ver, @"ClientSettings\ClientAppSettings.json");
+            var r = eng.Apply(c);
+            Check(r.Ok, "apply: " + r.Message);
+            var m = Map(cas);
+            Check(m.Count == 4 && m["DFIntMaxFrameBufferSize"] == "6" && m["TextureQualityOverride"] == "\"1\"", "the file has exactly those 4, values kept as written");
+            Check(eng.Detect().State == FlagState.Active, "reads ACTIVE");
+            var off = eng.Revert();
+            Check(off.Ok && !File.Exists(cas), "OFF removes them again (there was no file before)");
+
+            Section("Flag sets are saved with their switch");
+            var store = new ConfigStore(Path.Combine(root, "data"));
+            var set = new FlagConfig { Name = "My flags", UserSet = true, On = true };
+            set.Flags.Add(new FlagEntry { Name = "DFIntRakNetLoopMs", Raw = "\"1\"", Enabled = true, Custom = true });
+            store.Save(set);
+            var back = store.LoadAll().First(x => x.Name == "My flags");
+            Check(back.UserSet && back.On && back.Flags.Count == 1 && back.Flags[0].Custom, "UserSet, On and Custom survive a save / load");
+        }
+
         private static void RealCycle()
         {
             Section("REAL: ON / restart / OFF on your actual Roblox folders");

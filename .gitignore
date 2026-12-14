@@ -1,8 +1,11 @@
-# Built by build.ps1 / tests\run-tests.ps1
+# Built by build.ps1 / tests\run-tests.ps1 / pack.ps1
 /obj/
 tests/bin/
+/dist/
 *.old.exe
 *.old2.exe
+RogueDemonMacros.old*.exe
+macros/*/backup/
 
 # Personal data the app creates while running (your flags, backups, what is applied)
 /performance/

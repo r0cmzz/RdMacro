@@ -28,6 +28,10 @@ namespace RogueDemonMacros.UI
         private readonly Dictionary<MacroCategory, Control> pageOf = new Dictionary<MacroCategory, Control>();
         private readonly MacroCategory perfCategory = new MacroCategory { Id = "performance", Title = "FastFlag", Glyph = "performance", Versions = new MacroDefinition[0] };
         private PerformancePage perfPage;
+        private readonly MacroCategory settingsCategory = new MacroCategory { Id = "settings", Title = "Settings", Glyph = "settings", Versions = new MacroDefinition[0] };
+        private SettingsPage settingsPage;
+        private readonly MacroCategory aboutCategory = new MacroCategory { Id = "about", Title = "About", Glyph = "info", Versions = new MacroDefinition[0] };
+        private AboutPage aboutPage;
         private readonly Toast toast = new Toast();
         private readonly PageTransition transition = new PageTransition();
         private readonly Timer heartbeat = new Timer { Interval = 900 };
@@ -48,7 +52,7 @@ namespace RogueDemonMacros.UI
             DoubleBuffered = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
-            sidebar = new Sidebar(cfg, manager.Categories.Concat(new[] { perfCategory }), logo) { Dock = DockStyle.Left };
+            sidebar = new Sidebar(cfg, manager.Categories.Concat(new[] { perfCategory, settingsCategory, aboutCategory }), logo) { Dock = DockStyle.Left };
             titleBar.Dock = DockStyle.Top;
 
             int i = 0;
@@ -68,11 +72,6 @@ namespace RogueDemonMacros.UI
                                                    : c.Runner.Def.Name + " is running in the background.", ToastKind.Info);
                     };
                 }
-                if (cat.Id == "combat")
-                {
-                    var combatCat = cat;
-                    page.AddHeaderButton("Combat settings", "settings").Click += delegate { ShowCombatControls(combatCat); };
-                }
                 pages.Add(page);
                 pageOf[cat] = page;
                 content.Controls.Add(page);
@@ -90,6 +89,21 @@ namespace RogueDemonMacros.UI
             };
             perfPage.StateChanged += syncPerf;
             syncPerf();
+            // SETTINGS: the keys of every combat macro (its own page, under APP in the sidebar)
+            var combat = manager.Categories.First(c => c.Id == "combat");
+            settingsPage = new SettingsPage(settingsCategory, i + 1, cfg.Combat, combat.Versions, ChangeCombatControl) { Visible = false };
+            pageOf[settingsCategory] = settingsPage;
+            content.Controls.Add(settingsPage);
+            var settingsNav = sidebar.Items.First(n => n.Category == settingsCategory);
+            settingsNav.Subtitle = "Keys & controls";
+            settingsNav.ShowStatus = false;
+            // ABOUT: how to use the app, that it is still being worked on, and who made it (last in the sidebar)
+            aboutPage = new AboutPage(aboutCategory, i + 2) { Visible = false };
+            pageOf[aboutCategory] = aboutPage;
+            content.Controls.Add(aboutPage);
+            var aboutNav = sidebar.Items.First(n => n.Category == aboutCategory);
+            aboutNav.Subtitle = "How to use · info";
+            aboutNav.ShowStatus = false;
             content.Controls.Add(toast);
             content.Controls.Add(transition);
             content.Resize += delegate { foreach (var p in pageOf.Values) p.Bounds = PageBounds(); };
@@ -151,6 +165,7 @@ namespace RogueDemonMacros.UI
             if (next == current) return;
 
             next.Bounds = PageBounds();
+            if (next == settingsPage) OnSettingsShown();
             var prev = current;
             current = next;
             next.Visible = true;
@@ -214,11 +229,11 @@ namespace RogueDemonMacros.UI
 
         // ---------------- combat controls ----------------
 
-        private void ShowCombatControls(MacroCategory combat)
+        /// <summary>Settings page shown: re-read the saved keys (the AutoClicker may have changed its own) and update the cards.</summary>
+        private void OnSettingsShown()
         {
-            CombatControlsDialog.Show(this, cfg.Combat, combat.Versions, ChangeCombatControl);
-            // The dialog re-reads the AutoClicker's settings (it may have been changed in its own window).
-            foreach (var d in combat.Versions) MacroCatalog.ApplyCombatControls(d, cfg.Combat);
+            settingsPage.Reload();
+            foreach (var d in manager.Categories.First(c => c.Id == "combat").Versions) MacroCatalog.ApplyCombatControls(d, cfg.Combat);
             RefreshAll();
         }
 
@@ -329,8 +344,28 @@ namespace RogueDemonMacros.UI
             base.OnShown(e);
             sidebar.UpdateButton.Click += delegate { RunUpdate(); };
             CheckForUpdate();
+            if (!cfg.AhkV2.Found) { PromptInstallAutoHotkey(); return; }
             if (cfg.Combat.Problems.Count > 0)
                 ShowToast("Some saved combat controls couldn't be used, so the original buttons are used. Open Combat controls to set them again.", ToastKind.Error);
+        }
+
+        /// <summary>The macros need AutoHotkey v2; if it isn't installed, say so once with a button to get it.</summary>
+        private void PromptInstallAutoHotkey()
+        {
+            bool get = ThemedDialog.Ask(this, "AutoHotkey v2 is needed",
+                "The macros run on AutoHotkey v2, and it isn't installed on this PC, so no macro can start yet.\n\n" +
+                "It's free and official. Click \"Get AutoHotkey\" to open its download page, install the v2 version, " +
+                "then close and reopen RD Macros.\n\n" +
+                "(The Fast Flags page works without it.)",
+                "Get AutoHotkey", "Later");
+            if (!get) return;
+            try { Process.Start(new ProcessStartInfo("https://www.autohotkey.com/download/") { UseShellExecute = true }); }
+            catch (Exception)
+            {
+                try { Clipboard.SetText("https://www.autohotkey.com/download/"); } catch (Exception) { }
+                ThemedDialog.Tell(this, "Couldn't open the browser",
+                    "Go to this page yourself to download AutoHotkey v2 (the link is copied for you):\n\nhttps://www.autohotkey.com/download/");
+            }
         }
 
         private void StopAll()

@@ -1,4 +1,4 @@
-// Combat Controls tests:  Tests.exe --bindings <appDir>
+﻿// Combat Controls tests:  Tests.exe --bindings <appDir>
 // Uses a temporary ini (your RogueDemonMacros.ini is not touched) and puts the AutoClicker's own
 // settings file back exactly as it was at the end. The in-game part sends real keys and clicks to the
 // fake "Roblox" window, so it briefly takes over the keyboard and mouse (skip with RDM_NO_INPUT=1).
@@ -36,8 +36,6 @@ namespace RdmTests
             Directory.CreateDirectory(testDir);
             File.WriteAllText(Path.Combine(testDir, "RogueDemonMacros.ini"),
                 "[Paths]\r\nAutoHotkeyV1=\r\nAutoHotkeyV2=\r\nMacrosFolder=" + Path.Combine(dir, "macros") + "\r\n[App]\r\nLastCategory=combat\r\n", Encoding.Unicode);
-            string clickerCfg = SpeedClickerSettings.ConfigPath;
-            byte[] clickerBackup = File.Exists(clickerCfg) ? File.ReadAllBytes(clickerCfg) : null;
             try
             {
                 cfg = AppConfig.Load(testDir);
@@ -49,13 +47,11 @@ namespace RdmTests
                 Run("Each macro is independent; saved and restored from the ini", TestIndependentAndPersisted);
                 Run("Missing / invalid saved values fall back to the originals", TestInvalidSaved);
                 Run("Scripts fall back to the originals on bad arguments", TestScriptFallback);
-                Run("AutoClicker: bindings go into its own settings file", TestClickerFile);
                 if (!NoInput)
                 {
                     game = FakeGame.Start(appDir, testDir);
                     Run("Original Macro V1: every kind of trigger / output works in game", TestM1InGame);
                     Run("M2 AutoClicker: every kind of trigger / output works in game", TestM2InGame);
-                    Run("AutoClicker: new hotkey + button work in game", TestClickerInGame);
                     Run("Changing a running macro restarts it with the new buttons", TestRestartRunning);
                     game.Dispose();
                     Run("Combat Controls window: listening picks up real buttons, keys and scroll", TestDialogListening);
@@ -65,8 +61,6 @@ namespace RdmTests
             finally
             {
                 try { manager.StopAll(); } catch (Exception) { }
-                if (clickerBackup != null) File.WriteAllBytes(clickerCfg, clickerBackup);
-                Check(clickerBackup == null || File.ReadAllBytes(clickerCfg).SequenceEqual(clickerBackup), "AutoClicker settings file restored byte for byte");
                 try { Directory.Delete(testDir, true); } catch (Exception) { }
             }
             Console.WriteLine();
@@ -79,10 +73,11 @@ namespace RdmTests
         private static void TestDefaults()
         {
             foreach (var s in CombatControls.Slots)
-                Check(cc.Get(s.MacroId, s.Key) == s.Default || s.MacroId == CombatControls.ClickerId,
+                Check(cc.Get(s.MacroId, s.Key) == s.Default,
                       s.MacroId + " " + s.Label + " = " + InputBinding.DisplayName(cc.Get(s.MacroId, s.Key)));
             Check(manager.Get("m1-v1").Def.Arguments == "/on /trigger=LButton /output=LButton", "Original Macro V1 args: " + manager.Get("m1-v1").Def.Arguments);
             Check(manager.Get("m2-clicker").Def.Arguments == "/on /trigger=XButton1 /output=RButton", "M2 args: " + manager.Get("m2-clicker").Def.Arguments);
+            Check(manager.Get("m1-v2").Def.Arguments == "/on /trigger=XButton2 /output=LButton", "AutoClicker args: " + manager.Get("m1-v2").Def.Arguments);
             Check(manager.Get("breathing-v1").Def.Arguments == "" && manager.Get("breathing-v2").Def.Arguments == "/on", "Breathing macros untouched");
         }
 
@@ -92,8 +87,8 @@ namespace RdmTests
             Check(cc.Set("m2-clicker", "Output", "vk75") != null, "F6 refused (quit key)");
             Check(cc.Set("m2-clicker", "Trigger", "WheelUp") != null, "Scroll refused as a hold trigger");
             Check(cc.Set("m1-v1", "Trigger", "WheelDown") != null, "Scroll refused as a tap trigger");
-            Check(cc.Set(CombatControls.ClickerId, "Output", "vk45") != null, "Keyboard key refused as AutoClicker output");
-            Check(cc.Set(CombatControls.ClickerId, "Output", "XButton1") != null, "Mouse 4 refused as AutoClicker output");
+            Check(cc.Set(CombatControls.ClickerId, "Output", "vk45") == null, "AutoClicker output now accepts a key (E)");
+            cc.Reset(CombatControls.ClickerId);
             Check(cc.Set("m1-v1", "Output", "Banana") != null, "Unknown name refused");
             Check(cc.Get("m1-v1", "Trigger") == "LButton" && cc.Get("m2-clicker", "Output") == "RButton", "nothing changed");
         }
@@ -103,11 +98,11 @@ namespace RdmTests
             Check(cc.Set("m2-clicker", "Output", "vk45") == null, "M2 output set to E");
             Check(cc.Set("m2-clicker", "Trigger", "XButton2") == null, "M2 trigger set to Mouse 5");
             Check(cc.Get("m1-v1", "Trigger") == "LButton" && cc.Get("m1-v1", "Output") == "LButton", "Original Macro V1 unchanged");
-            var fresh = new CombatControls(cfg.IniPath, SpeedClickerSettings.ConfigPath);
+            var fresh = new CombatControls(cfg.IniPath);
             Check(fresh.Get("m2-clicker", "Output") == "vk45" && fresh.Get("m2-clicker", "Trigger") == "XButton2", "restored after restart (read back from the ini)");
             Check(fresh.Get("m1-v1", "Output") == "LButton", "other macro still default after restart");
             Check(cc.Reset("m2-clicker") == null && cc.IsDefault("m2-clicker"), "Reset to default");
-            fresh = new CombatControls(cfg.IniPath, SpeedClickerSettings.ConfigPath);
+            fresh = new CombatControls(cfg.IniPath);
             Check(fresh.Get("m2-clicker", "Output") == "RButton" && fresh.Get("m2-clicker", "Trigger") == "XButton1", "reset is saved too");
         }
 
@@ -138,24 +133,6 @@ namespace RdmTests
             Check(vars.Contains("RButton"), "bad output → Right Click", Line(vars, "output"));
             StopAndCheck(r);
             r.Def.Arguments = keep;
-        }
-
-        private static void TestClickerFile()
-        {
-            if (!cc.ClickerConfigExists) { Note("AutoClicker has no settings file yet: skipped"); return; }
-            Check(cc.Set(CombatControls.ClickerId, "Trigger", "vk77") == null, "AutoClicker trigger set to F8");
-            Check(cc.Set(CombatControls.ClickerId, "Output", "RButton") == null, "AutoClicker output set to Right Click");
-            string text = File.ReadAllText(SpeedClickerSettings.ConfigPath);
-            Check(text.Contains("&lt;string&gt;F8&lt;/string&gt;"), "ac.config Hotkey = F8");
-            Check(text.Contains("<setting name=\"MouseButton\" serializeAs=\"String\">Right</setting>"), "ac.config MouseButton = Right");
-            Check(text.Contains("<setting name=\"ClickRate\" serializeAs=\"String\">"), "its other settings kept");
-            var d = manager.Get(CombatControls.ClickerId).Def;
-            MacroCatalog.ApplyCombatControls(d, cc);
-            Check(d.Controls[0].Keys == "Hold F8" && d.Controls[0].Action.StartsWith("Right"), "card shows: " + d.Controls[0].Keys + " · " + d.Controls[0].Action);
-            Check(d.GlobalHotkeys.SequenceEqual(new[] { "F8" }), "clash check uses the new hotkey");
-            Check(cc.Get("m1-v1", "Trigger") == "LButton", "other macros unchanged");
-            Check(cc.Reset(CombatControls.ClickerId) == null && cc.Get(CombatControls.ClickerId, "Trigger") == "XButton2" && cc.Get(CombatControls.ClickerId, "Output") == "LButton", "reset: Mouse 5 / Left Click");
-            MacroCatalog.ApplyCombatControls(d, cc);
         }
 
         // ------------------------------------------------------------ in game
@@ -293,32 +270,6 @@ namespace RdmTests
             }
             cc.Reset("m2-clicker");
             MacroCatalog.ApplyCombatControls(manager.Get("m2-clicker").Def, cc);
-        }
-
-        private static void TestClickerInGame()
-        {
-            if (!cc.ClickerConfigExists) { Note("AutoClicker has no settings file yet: skipped"); return; }
-            var r = manager.Get(CombatControls.ClickerId);
-            foreach (var c in new[] { new[] { "vk77", "RButton" }, new[] { "MButton", "MButton" }, new[] { "XButton2", "LButton" } })
-            {
-                string trig = c[0], outp = c[1];
-                Check(cc.Set(r.Def.Id, "Trigger", trig) == null && cc.Set(r.Def.Id, "Output", outp) == null, "AutoClicker: " + InputBinding.DisplayName(trig) + " → " + InputBinding.DisplayName(outp) + " saved");
-                MacroCatalog.ApplyCombatControls(r.Def, cc);
-                StartAndWait(r);
-                Check(WaitFor(() => r.WindowKnown, 6000), "loaded");
-                Pump(1200);
-                if (!Focus()) { r.Stop(); return; }
-                int before = game.Count(LogName(outp));
-                Press(trig, true); Thread.Sleep(400); Press(trig, false);
-                Thread.Sleep(300);
-                int got = game.Count(LogName(outp)) - before - (trig == outp ? 1 : 0);
-                Check(got >= 5, "hold " + InputBinding.DisplayName(trig) + " → " + got + "× " + InputBinding.DisplayName(outp));
-                StopAndCheck(r);
-                cc.Reload();
-                Check(cc.Get(r.Def.Id, "Trigger") == trig && cc.Get(r.Def.Id, "Output") == outp, "still set after it saved its own settings on close");
-            }
-            cc.Reset(r.Def.Id);
-            MacroCatalog.ApplyCombatControls(r.Def, cc);
         }
 
         private static void TestRestartRunning()

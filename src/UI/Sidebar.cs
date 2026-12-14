@@ -25,7 +25,7 @@ namespace RogueDemonMacros.UI
         {
             Category = cat;
             BackColor = Theme.Sidebar;
-            Height = Theme.S(58);
+            Height = Theme.S(56);
             Cursor = Cursors.Hand;
             hover = new Tween(this, 0, 150);
             select = new Tween(this, 0, 220);
@@ -44,6 +44,9 @@ namespace RogueDemonMacros.UI
         {
             SetStatus(r == null ? null : r.Def.NavText + " ON");
         }
+
+        /// <summary>Show the ON / OFF status on the right (off for Settings).</summary>
+        public bool ShowStatus = true;
 
         /// <summary>Text under the title (default "N versions").</summary>
         public string Subtitle;
@@ -105,6 +108,7 @@ namespace RogueDemonMacros.UI
             using (var b = new SolidBrush(Theme.TextFaint))
                 g.DrawString(Subtitle ?? Category.Versions.Length + " versions", subFont, b, tx + Theme.Sf(1), r.Y + Theme.Sf(32), tf);
 
+            if (!ShowStatus) return;
             // status on the right: a glowing red dot + its label while on, a quiet "OFF" otherwise
             string label = runningLabel ?? "OFF";
             SizeF ps = g.MeasureString(label, pillFont, 1000, tf);
@@ -137,7 +141,7 @@ namespace RogueDemonMacros.UI
         private readonly Font rtFont = Theme.Body(8f);
 
         public event Action<MacroCategory> CategoryClicked;
-        private int dividerY = -1;   // the line between the macros and FastFlag
+        private readonly List<int> dividers = new List<int>();   // lines between the sections
         private readonly List<KeyValuePair<string, int>> sections = new List<KeyValuePair<string, int>>();   // label, y
 
         public Sidebar(AppConfig cfg, IEnumerable<MacroCategory> cats, Bitmap logo)
@@ -146,24 +150,15 @@ namespace RogueDemonMacros.UI
             this.logo = logo;
             BackColor = Theme.Sidebar;
             Width = Theme.S(272);
-            // Two sections: GAMEPLAY (combat, breathing), a line, then OPTIMIZE (FastFlag).
-            int y = Theme.S(232);
-            sections.Add(new KeyValuePair<string, int>("GAMEPLAY", y - Theme.S(22)));
+            // Sections: GAMEPLAY (combat, breathing), OPTIMIZE (FastFlag), APP (settings, about).
+            // The items are placed in OnLayout, so they can tighten up to fit above "Stop all macros".
             foreach (var c in cats)
             {
-                if (c.Id == "performance" && Items.Count > 0)
-                {
-                    y += Theme.S(10);
-                    dividerY = y;
-                    y += Theme.S(32);
-                    sections.Add(new KeyValuePair<string, int>("OPTIMIZE", y - Theme.S(22)));
-                }
-                var item = new NavItem(c) { Width = Width, Top = y };
+                var item = new NavItem(c) { Width = Width };
                 var cc = c;
                 item.Click += delegate { if (CategoryClicked != null) CategoryClicked(cc); };
                 Controls.Add(item);
                 Items.Add(item);
-                y += item.Height + Theme.S(4);
             }
             StopAll.Enabled = false;
             Controls.Add(StopAll);
@@ -193,6 +188,49 @@ namespace RogueDemonMacros.UI
                 bottom = UpdateButton.Top - Theme.S(8);
             }
             StopAll.SetBounds(Theme.S(24), bottom - Theme.S(38), Width - Theme.S(48), Theme.S(38));
+            LayoutItems(StopAll.Top - Theme.S(12));
+        }
+
+        private static string SectionOf(MacroCategory c)
+        {
+            return c.Id == "performance" ? "OPTIMIZE" : c.Id == "settings" ? "APP" : null;
+        }
+
+        /// <summary>
+        /// Places the items and section labels from the top down. When they wouldn't fit above
+        /// <paramref name="maxBottom"/> (short window, update button shown) the rows get a little shorter.
+        /// </summary>
+        private void LayoutItems(int maxBottom)
+        {
+            int top = Theme.S(214);
+            int itemH = Theme.S(56), gap = Theme.S(4), pre = Theme.S(8), post = Theme.S(28);
+            int breaks = 0;
+            for (int i = 1; i < Items.Count; i++) if (SectionOf(Items[i].Category) != null) breaks++;
+            int natural = Items.Count * (itemH + gap) + breaks * (pre + post);
+            if (natural > maxBottom - top)
+            {
+                float k = Math.Max(0.8f, (float)(maxBottom - top) / natural);
+                itemH = (int)(itemH * k); gap = Math.Max(Theme.S(2), (int)(gap * k));
+                pre = (int)(pre * k); post = Math.Max(Theme.S(24), (int)(post * k));
+            }
+            dividers.Clear();
+            sections.Clear();
+            int y = top;
+            sections.Add(new KeyValuePair<string, int>("GAMEPLAY", y - Theme.S(22)));
+            for (int i = 0; i < Items.Count; i++)
+            {
+                string section = SectionOf(Items[i].Category);
+                if (section != null && i > 0)
+                {
+                    y += pre;
+                    dividers.Add(y);
+                    y += post;
+                    sections.Add(new KeyValuePair<string, int>(section, y - Theme.S(22)));
+                }
+                Items[i].SetBounds(0, y, Width, itemH);
+                y += itemH + gap;
+            }
+            Invalidate();
         }
 
         // Dragging the window by the empty sidebar area.
@@ -212,7 +250,7 @@ namespace RogueDemonMacros.UI
             using (var pen = new Pen(Theme.Border, 1)) g.DrawLine(pen, Width - 1, 0, Width - 1, Height);
 
             // logo, with a soft red glow behind it
-            float ls = Theme.Sf(100);
+            float ls = Theme.Sf(90);
             var lr = new RectangleF((Width - ls) / 2, Theme.Sf(22), ls, ls * logo.Height / logo.Width);
             using (var glowPath = new GraphicsPath())
             {
@@ -248,11 +286,11 @@ namespace RogueDemonMacros.UI
                 using (var b = new SolidBrush(Theme.Red)) g.FillRectangle(b, Theme.Sf(26), sec.Value + Theme.Sf(4), Theme.Sf(8), Theme.Sf(2));
                 Gfx.DrawSpaced(g, sec.Key, labelFont, Theme.TextFaint, Theme.Sf(40), sec.Value, Theme.Sf(1.8f));
             }
-            if (dividerY >= 0)
-                using (var lg = new LinearGradientBrush(new RectangleF(Theme.Sf(26), dividerY, Width - Theme.Sf(52), 1),
+            foreach (int dy in dividers)
+                using (var lg = new LinearGradientBrush(new RectangleF(Theme.Sf(26), dy, Width - Theme.Sf(52), 1),
                                                          Theme.BorderStrong, Gfx.Alpha(Theme.Border, 0), LinearGradientMode.Horizontal))
                 using (var pen = new Pen(lg, Theme.Sf(1)))
-                    g.DrawLine(pen, Theme.Sf(26), dividerY, Width - Theme.Sf(26), dividerY);
+                    g.DrawLine(pen, Theme.Sf(26), dy, Width - Theme.Sf(26), dy);
 
             // status line at the very bottom: AutoHotkey (green = ready, amber = missing) · version
             using (var pen = new Pen(Theme.Border, 1)) g.DrawLine(pen, Theme.Sf(24), Height - Theme.Sf(38), Width - Theme.Sf(24), Height - Theme.Sf(38));
@@ -264,7 +302,7 @@ namespace RogueDemonMacros.UI
             string rtText = rt.Found ? "AutoHotkey " + rt.Version : "AutoHotkey v2 not found";
             using (var b = new SolidBrush(rt.Found ? Theme.TextFaint : Theme.Amber))
                 g.DrawString(rtText, rtFont, b, Theme.Sf(39), sy - Theme.Sf(1));
-            string ver = "v" + AppConfig.AppVersion;
+            string ver = "v" + AppConfig.AppVersion;   // the credit lives on the About page
             float vw = Gfx.MeasureSpaced(g, ver, labelFont, Theme.Sf(1.4f));
             Gfx.DrawSpaced(g, ver, labelFont, Gfx.Mix(Theme.TextFaint, Theme.Red, 0.45f), Width - Theme.Sf(26) - vw, sy + Theme.Sf(1), Theme.Sf(1.4f));
         }

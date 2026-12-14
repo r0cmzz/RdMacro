@@ -1,5 +1,17 @@
 ﻿#Requires AutoHotkey v2.0
 #SingleInstance Force
+
+; [Rogue Demon Macros] launch guard: this runs only from the RD Macros app.
+if (!RdmGuard())
+    ExitApp()
+RdmGuard() {
+    key := ""
+    for a in A_Args
+        if RegExMatch(a, "i)^/key=(.+)$", &m)
+            key := m[1]
+    return key != "" && key == EnvGet("RDM_SESSION")
+}
+
 CoordMode("Pixel", "Screen")
 SendMode("Input")
 InstallKeybdHook()      ; so "is your finger on W/A/S/D" is always known
@@ -133,10 +145,11 @@ InRoblox(*) => enabled && WinActive(RobloxWin)
 Playing(*)  => enabled && WinActive(RobloxWin) && !chatOpen
 
 Toggle(*) {
-    global enabled, chatOpen, lastMoveAt
+    global enabled, chatOpen, lastMoveAt, searchedBar
     enabled := !enabled
     chatOpen := false
     lastMoveAt := A_TickCount
+    searchedBar := false        ; turned on again: allow a fresh bar search if needed
     if enabled {
         SetTimer(IdleTick, IdleMs)
     } else {
@@ -223,7 +236,7 @@ StartBreath(why, taps, stopLevel) {
     global mode, stopAt, holdUntil, tapped
     if (mode != "" || !enabled || chatOpen || !WinActive(RobloxWin) || A_TickCount < quietUntil)
         return
-    if !BarVisible() {
+    if !BarReady() {
         if (A_TickCount - warnedAt > 5000)
             WarnNoBar()
         return
@@ -364,6 +377,70 @@ BarVisible() {
 }
 
 Bright(c) => ((c >> 16 & 0xFF) + (c >> 8 & 0xFF) + (c & 0xFF)) / 3
+BarPure(x, y) => (v := Bright(PixelGetColor(x, y))) < 22 || v > 233
+
+; Makes the bar read correctly on any screen size or resolution: looks for the tall, narrow,
+; pure black/white strip on the left of the Roblox window and locks BarX / BarTop / BarBottom onto it.
+; Runs only when the saved position no longer reads as a bar, so a working setup is never disturbed.
+; Returns true if it found and set a new position.
+FindBar() {
+    global BarX, BarTop, BarBottom
+    try WinGetClientPos(&cx, &cy, &cw, &ch, RobloxWin)
+    catch
+        return false
+    if (cw < 200 || ch < 200)
+        return false
+    bestH := 0, bestX := 0, bestTop := 0, bestBot := 0
+    xMax := Round(cw * 0.06), yEnd := Round(ch * 0.88), minH := ch * 0.18, maxH := ch * 0.55
+    x := Round(cw * 0.006)
+    while (x <= xMax) {
+        y := Round(ch * 0.18), inRun := false, runTop := 0
+        while (y <= yEnd) {
+            if BarPure(cx + x, cy + y) {
+                if !inRun
+                    inRun := true, runTop := y
+            } else if inRun {
+                inRun := false
+                h := y - runTop
+                if (h > bestH && h > minH && h < maxH)
+                    bestH := h, bestX := x, bestTop := runTop, bestBot := y - 1
+            }
+            y += 2
+        }
+        if inRun {
+            h := yEnd - runTop
+            if (h > bestH && h > minH && h < maxH)
+                bestH := h, bestX := x, bestTop := runTop, bestBot := yEnd
+        }
+        x += 2
+    }
+    if (bestH = 0)
+        return false
+    ; centre on the bar's width at mid-height
+    mid := cy + Round((bestTop + bestBot) / 2)
+    xl := cx + bestX, xr := cx + bestX
+    while (xl > cx && BarPure(xl - 1, mid))
+        xl -= 1
+    while (xr < cx + cw - 1 && BarPure(xr + 1, mid))
+        xr += 1
+    BarX := ((xl + xr) / 2 - cx) / cw
+    BarTop := bestTop / ch
+    BarBottom := bestBot / ch
+    return true
+}
+
+; Reads the bar; if the saved spot isn't a bar, searches for it once, then reads again.
+global searchedBar := false
+BarReady() {
+    global searchedBar
+    if BarVisible()
+        return true
+    if (!searchedBar && FindBar()) {
+        searchedBar := true
+        return BarVisible()
+    }
+    return false
+}
 
 WarnNoBar() {
     global warnedAt
@@ -372,15 +449,21 @@ WarnNoBar() {
 }
 
 ShowBar(*) {
-    if !BarVisible() {
-        ShowTip("Breathing bar: NOT FOUND where expected (window size changed?)")
+    global searchedBar
+    found := BarVisible()
+    if !found {
+        searchedBar := false        ; F7 always re-searches
+        found := FindBar() && BarVisible()
+    }
+    if !found {
+        ShowTip("Breathing bar: not found. Make sure Roblox is in front and the bar is on screen.")
         return
     }
     level := 0
     loop 20
         if BarAtLeast(A_Index / 20)
             level := A_Index * 5
-    ShowTip("Breathing bar: about " level "%")
+    ShowTip("Breathing bar: found, about " level "% full")
 }
 
 ShowTip(text) {
