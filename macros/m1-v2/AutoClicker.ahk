@@ -17,7 +17,7 @@ RdmGuard() {
 SetMouseDelay -1
 SetKeyDelay -1
 
-cps := 120          ; clicks per second while held (raise for a faster clicker)
+cps := 20           ; clicks per second while held: a fast but human-like rate (safer)
 enabled := false
 if (A_Args.Length && A_Args[1] = "/on")
     enabled := true

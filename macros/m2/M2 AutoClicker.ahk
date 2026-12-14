@@ -15,7 +15,7 @@ RdmGuard() {
 ; M2 AutoClicker: hold the lower side mouse button (Mouse 4) in Roblox = fast right clicks.
 SetMouseDelay -1
 
-cps := 120          ; right clicks per second while you hold Mouse 4
+cps := 20           ; right clicks per second while you hold Mouse 4: fast but human-like (safer)
 enabled := false
 ; Started from the app with /on = on right away (same as pressing F4 once).
 if (A_Args.Length && A_Args[1] = "/on")

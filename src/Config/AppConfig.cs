@@ -27,7 +27,7 @@ namespace RogueDemonMacros.Config
         public const string AppTitle = "RD MACROS";
         public const string WindowTitle = "RD Macros";
         /// <summary>The app's version, shown in the bottom-left corner. 0.01 = first real release.</summary>
-        public const string AppVersion = "0.04";
+        public const string AppVersion = "0.05";
 
         public string BaseDir { get; private set; }
         public string MacrosDir { get; private set; }

@@ -60,6 +60,10 @@ Open the **About** page in the app (last item on the left) for a short guide.
 - **NEEDS RE-APPLY** means Roblox updated (new version folder); **CHANGED OUTSIDE** means another program edited the file.
   **Reset to default** removes Roblox's flag files so Roblox uses its own defaults.
 
+## What's new in 0.05
+
+- **Safer AutoClicker and M2:** they now click 20 times a second while held (was 120), a fast but human-like rate.
+
 ## What's new in 0.04
 
 - **About page** (last in the sidebar): how to use the app, what it is, and credits.
